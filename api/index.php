@@ -45,4 +45,15 @@ foreach (array_unique($dirs) as $dir) {
     }
 }
 
+// vercel-php uses api/index.php as PHP's built-in server router, which sets SCRIPT_NAME=/api/index.php
+// and causes Symfony/Laravel to strip the /api prefix from every /api/* route.
+$_SERVER['SCRIPT_NAME'] = '/index.php';
+$_SERVER['PHP_SELF'] = '/index.php';
+$_SERVER['SCRIPT_FILENAME'] = __DIR__.'/../public/index.php';
+
+if (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') {
+    $_SERVER['HTTPS'] = 'on';
+    $_SERVER['SERVER_PORT'] = '443';
+}
+
 require __DIR__.'/../public/index.php';
