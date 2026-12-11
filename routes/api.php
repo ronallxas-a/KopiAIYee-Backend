@@ -1576,19 +1576,22 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
         if (!in_array($period, ['daily', 'weekly', 'monthly', 'yearly'], true)) {
             return response()->json(['success' => false, 'message' => 'Periode grafik tidak valid.'], 422);
         }
-        $now = now('Asia/Jakarta');
+        $request->validate(['date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today']]);
+        $now = $request->filled('date')
+            ? \Carbon\Carbon::createFromFormat('!Y-m-d', $request->query('date'), 'Asia/Jakarta')
+            : now('Asia/Jakarta');
         if ($period === 'daily') {
             $start = $now->copy()->startOfDay(); $end = $now->copy()->endOfDay();
-            $bucketExpr = 'FLOOR(HOUR(created_at) / 4)';
-            $labels = ['00–04', '04–08', '08–12', '12–16', '16–20', '20–24'];
+            $bucketExpr = 'HOUR(created_at)';
+            $labels = array_map(fn ($hour) => sprintf('%02d:00', $hour), range(0, 23));
         } elseif ($period === 'weekly') {
             $start = $now->copy()->startOfWeek(); $end = $now->copy()->endOfWeek();
             $bucketExpr = 'WEEKDAY(created_at)';
             $labels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
         } elseif ($period === 'monthly') {
             $start = $now->copy()->startOfMonth(); $end = $now->copy()->endOfMonth();
-            $bucketExpr = 'FLOOR((DAYOFMONTH(created_at) - 1) / 7)';
-            $labels = ['1–7', '8–14', '15–21', '22–28', '29–akhir'];
+            $bucketExpr = '(DAYOFMONTH(created_at) - 1)';
+            $labels = array_map('strval', range(1, $now->daysInMonth));
         } else {
             $start = $now->copy()->startOfYear(); $end = $now->copy()->endOfYear();
             $bucketExpr = '(MONTH(created_at) - 1)';
@@ -1636,6 +1639,8 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
             return !is_array($lines) || collect($lines)->isEmpty() || collect($lines)->contains(fn ($line) => !is_array($line) || !($line['cost_verified'] ?? false));
         })->count();
         return response()->json(['success' => true, 'data' => [
+            'date' => $now->toDateString(),
+            'first_date' => collect([DB::table('orders')->min('created_at'), DB::table('expenses')->min('expense_date'), DB::table('users')->min('created_at')])->filter()->min(),
             'period' => $period, 'labels' => $labels, 'sales' => $sales, 'expenses' => $expenses, 'hpp' => $hpp,
             'sales_total' => array_sum($sales), 'expense_total' => array_sum($expenses), 'hpp_total' => array_sum($hpp),
             'estimated_gross_profit' => array_sum($sales) - array_sum($hpp),
