@@ -41,6 +41,50 @@ class WebOrderAndLoyaltyCoinsTest extends TestCase
         self::assertSame(0, $webRes->json('data.0.discount_percent'));
     }
 
+    public function test_menu_items_and_cashier_orders_batch_queries_without_n_plus_one(): void
+    {
+        $cashier = $this->user('cashier', 'batch-cashier@example.test');
+        $ingA = $this->ingredient(stock: 20);
+        $ingB = $this->ingredient(stock: 10);
+        $m1 = $this->menuItem(name: 'Menu A', price: 15000, discountPercent: 0, ingredientId: $ingA);
+        $m2 = $this->menuItem(name: 'Menu B', price: 20000, discountPercent: 0, ingredientId: $ingB);
+        $this->menuItem(name: 'Menu C', price: 25000, discountPercent: 0, ingredientId: $ingA);
+        $this->menuItem(name: 'Menu D', price: 30000, discountPercent: 0, ingredientId: $ingB);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $menuRes = $this->getJson('/api/menu-items')->assertOk();
+        $menuQueries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        self::assertLessThanOrEqual(2, $menuQueries);
+        self::assertCount(4, $menuRes->json('data'));
+        self::assertSame(20, $menuRes->json('data.0.stock'));
+        self::assertSame(10, $menuRes->json('data.1.stock'));
+
+        Sanctum::actingAs($cashier);
+        foreach ([$m1, $m2, $m1] as $idx => $menuId) {
+            $this->postJson('/api/staff/orders', [
+                'customer_name' => 'Pelanggan ' . ($idx + 1),
+                'service_type' => 'dine_in',
+                'table_number' => (string) ($idx + 1),
+                'payment_method' => 'cash',
+                'items' => [['menu_item_id' => $menuId, 'quantity' => 1, 'temperature' => 'hot']],
+            ])->assertCreated();
+        }
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $ordersRes = $this->getJson('/api/cashier/orders')->assertOk();
+        $orderQueries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        self::assertLessThanOrEqual(2, $orderQueries);
+        self::assertCount(3, $ordersRes->json('data'));
+        self::assertCount(1, $ordersRes->json('data.0.items'));
+        self::assertArrayNotHasKey('order_id', $ordersRes->json('data.0.items.0'));
+    }
+
     public function test_web_login_token_enforces_no_discount_no_coin_redeem_and_no_coin_earn(): void
     {
         $customer = $this->user('customer', 'webcust@example.test', coinBalance: 30);

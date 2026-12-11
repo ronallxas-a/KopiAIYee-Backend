@@ -3,6 +3,7 @@
     "version": 2,
     "framework": null,
     "outputDirectory": "public",
+    "regions": ["sin1"],
     "functions": {
         "api/index.php": {
             "runtime": "vercel-php@0.8.0"

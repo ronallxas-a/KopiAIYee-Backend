@@ -420,16 +420,28 @@ $loadOrders = function (?int $customerUserId = null, bool $staffView = false) {
         $query->where('o.order_status', '<>', 'cancelled');
     }
 
-    return $query->limit(100)->get()->map(function ($order) {
-        $order->items = DB::table('order_items')
-            ->where('order_id', $order->id)
+    $orders = $query->limit(100)->get();
+    $orderIds = $orders->pluck('id')->all();
+    $itemsByOrder = $orderIds === []
+        ? collect()
+        : DB::table('order_items')
+            ->whereIn('order_id', $orderIds)
             ->orderBy('id')
             ->get([
-                'id', 'menu_item_id', 'item_name_snapshot', 'unit_price',
+                'order_id', 'id', 'menu_item_id', 'item_name_snapshot', 'unit_price',
                 'quantity', 'line_total', 'item_notes', 'temperature',
                 'cup_type', 'cup_extra', 'discount_percent', 'discount_amount',
                 'is_free_reward',
-            ]);
+            ])
+            ->groupBy('order_id');
+
+    return $orders->map(function ($order) use ($itemsByOrder) {
+        $order->items = ($itemsByOrder->get($order->id) ?? collect())
+            ->map(function ($item) {
+                unset($item->order_id);
+                return $item;
+            })
+            ->values();
         return $order;
     })->values();
 };
@@ -835,13 +847,23 @@ Route::get('/menu-items', function (Request $request) use ($resolveOrderChannel,
     };
 
     $hasAppDiscounts = false;
-    $menus = DB::table('menu_items as m')
+    $rawMenus = DB::table('menu_items as m')
         ->join('categories as c', 'c.id', '=', 'm.category_id')
         ->whereNull('m.deleted_at')
         ->where('c.is_active', 1)
         ->orderBy('c.sort_order')->orderBy('m.name')
-        ->get(['m.id', 'm.category_id', 'c.name as category_name', 'm.name', 'm.description', 'm.price', 'm.image_url', 'm.image_urls', 'm.discount_percent', 'm.stock', 'm.is_available', 'm.is_featured', 'm.temperature_options', 'm.recipe_status'])
-        ->map(function ($menu) use ($normalizeStorageUrl, $isWeb, &$hasAppDiscounts, $calculateMenuRewardCoinCost) {
+        ->get(['m.id', 'm.category_id', 'c.name as category_name', 'm.name', 'm.description', 'm.price', 'm.image_url', 'm.image_urls', 'm.discount_percent', 'm.stock', 'm.is_available', 'm.is_featured', 'm.temperature_options', 'm.recipe_status']);
+
+    $menuIds = $rawMenus->pluck('id')->all();
+    $recipesByMenu = $menuIds === []
+        ? collect()
+        : DB::table('menu_recipe_ingredients as r')
+            ->join('ingredients as i', 'i.id', '=', 'r.ingredient_id')
+            ->whereIn('r.menu_item_id', $menuIds)
+            ->get(['r.menu_item_id', 'r.quantity_per_serving', 'i.current_stock', 'i.is_active'])
+            ->groupBy('menu_item_id');
+
+    $menus = $rawMenus->map(function ($menu) use ($normalizeStorageUrl, $isWeb, &$hasAppDiscounts, $calculateMenuRewardCoinCost, $recipesByMenu) {
             $menu->temperature_options = $menu->temperature_options
                 ? (is_array($menu->temperature_options) ? $menu->temperature_options : (json_decode($menu->temperature_options, true) ?: []))
                 : [];
@@ -858,10 +880,7 @@ Route::get('/menu-items', function (Request $request) use ($resolveOrderChannel,
             if (empty($menu->temperature_options) && in_array($menu->category_name, ['Kopi', 'Non-Kopi'], true)) {
                 $menu->temperature_options = ['hot', 'cold'];
             }
-            $recipeLines = DB::table('menu_recipe_ingredients as r')
-                ->join('ingredients as i', 'i.id', '=', 'r.ingredient_id')
-                ->where('r.menu_item_id', $menu->id)
-                ->get(['r.quantity_per_serving', 'i.current_stock', 'i.is_active']);
+            $recipeLines = $recipesByMenu->get($menu->id) ?? collect();
             if ($recipeLines->isNotEmpty() && ($menu->recipe_status ?? 'pending') === 'validated') {
                 $possibleServings = [];
                 foreach ($recipeLines as $recipeLine) {
