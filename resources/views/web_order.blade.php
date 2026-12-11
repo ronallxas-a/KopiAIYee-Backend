@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#211812">
+  <title>Kopi A/I — Pesan Lewat Web</title>
+  <style>
+    :root {
+      --canvas: #F7F4F0;
+      --paper: #FFF9F2;
+      --card: #FFFFFF;
+      --sand: #EFE3D3;
+      --cream: #F1E4D2;
+      --border: #E4D5C5;
+      --ink: #211812;
+      --brown: #59351F;
+      --caramel: #A8794E;
+      --gold: #C4925E;
+      --peach: #E7C99F;
+      --muted: #806B5E;
+      --green: #2E7D32;
+      --green-soft: #E8F5E9;
+      --orange: #E65100;
+      --orange-soft: #FFF3E0;
+      --red: #C62828;
+      --red-soft: #FFEBEE;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--canvas);
+      color: var(--ink);
+      min-height: 100vh;
+      padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    }
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      background: var(--ink); color: var(--paper);
+      padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px;
+      border-bottom: 1px solid rgba(196, 146, 94, 0.25);
+    }
+    .topbar-inner {
+      max-width: 960px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .brand-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: var(--paper);
+    }
+    .brand-sub { font-size: 11px; color: #D6C2AF; display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+    .table-tag {
+      background: rgba(196, 146, 94, 0.25); color: var(--peach); border: 1px solid rgba(196, 146, 94, 0.5);
+      padding: 1px 8px; border-radius: 999px; font-weight: 700; font-size: 10px;
+    }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .pill-btn {
+      border: 1px solid rgba(231, 201, 159, 0.35); background: rgba(255, 255, 255, 0.08);
+      color: var(--paper); padding: 7px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .pill-btn.gold { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+    .container { max-width: 960px; margin: 0 auto; padding: 14px 14px 20px; }
+    .app-banner {
+      background: linear-gradient(135deg, #2B1C13 0%, #4A2C19 100%);
+      color: var(--paper); border-radius: 18px; padding: 14px 16px;
+      border: 1px solid rgba(196, 146, 94, 0.45); margin-bottom: 14px;
+      display: flex; align-items: flex-start; gap: 12px;
+    }
+    .app-banner-icon {
+      width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0;
+      background: rgba(196, 146, 94, 0.22); border: 1px solid rgba(196, 146, 94, 0.5);
+      display: flex; align-items: center; justify-content: center; font-size: 18px;
+    }
+    .app-banner h2 { font-family: Georgia, serif; font-size: 15px; color: var(--peach); margin-bottom: 3px; }
+    .app-banner p { font-size: 12px; line-height: 1.45; color: #EFE3D3; }
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: var(--cream); padding: 4px; border-radius: 14px; margin-bottom: 14px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      border: none; background: transparent; color: var(--muted);
+      padding: 10px; border-radius: 11px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--card); color: var(--brown); box-shadow: 0 2px 6px rgba(33, 24, 18, 0.08); }
+    .alert {
+      border-radius: 14px; padding: 11px 14px; margin-bottom: 12px; font-size: 13px;
+      font-weight: 600; display: none; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .alert.show { display: flex; }
+    .alert.ok { background: var(--green-soft); color: var(--green); border: 1px solid rgba(46, 125, 50, 0.25); }
+    .alert.err { background: var(--red-soft); color: var(--red); border: 1px solid rgba(198, 40, 40, 0.25); }
+    .alert button { border: none; background: transparent; color: inherit; font-weight: 800; cursor: pointer; font-size: 12px; }
+    .search-box {
+      width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border);
+      background: var(--paper); color: var(--ink); font-size: 14px; outline: none; margin-bottom: 10px;
+    }
+    .search-box:focus { border-color: var(--brown); }
+    .cat-row {
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .cat-row::-webkit-scrollbar { display: none; }
+    .chip {
+      border: 1px solid var(--border); background: var(--paper); color: var(--ink);
+      padding: 8px 13px; border-radius: 12px; font-size: 12px; font-weight: 700;
+      white-space: nowrap; cursor: pointer;
+    }
+    .chip.active { background: var(--brown); color: #fff; border-color: var(--brown); }
+    .menu-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px;
+    }
+    @media (min-width: 720px) { .menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .menu-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+      overflow: hidden; display: flex; flex-direction: column;
+    }
+    .menu-thumb {
+      aspect-ratio: 1 / 1; background: var(--sand); position: relative; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .menu-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .menu-placeholder { font-size: 36px; opacity: 0.7; }
+    .sold-badge {
+      position: absolute; top: 8px; right: 8px; background: var(--red); color: #fff;
+      font-size: 10px; font-weight: 800; padding: 4px 8px; border-radius: 999px;
+    }
+    .menu-body { padding: 11px; display: flex; flex-direction: column; flex: 1; }
+    .menu-cat { font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .menu-name { font-size: 14px; font-weight: 800; color: var(--ink); margin-top: 3px; line-height: 1.25; }
+    .menu-desc {
+      font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.35;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .menu-price { font-size: 15px; font-weight: 900; color: var(--brown); margin-top: 8px; }
+    .menu-foot {
+      margin-top: auto; padding-top: 9px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .stock-txt { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .stock-txt.low { color: var(--red); }
+    .add-btn {
+      border: none; background: var(--brown); color: #fff; border-radius: 11px;
+      padding: 8px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .add-btn:disabled { background: var(--red-soft); color: var(--red); cursor: not-allowed; }
+    .cart-bar {
+      position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      max-width: 936px; margin: 0 auto; z-index: 25;
+      background: var(--brown); color: #fff; border-radius: 16px; padding: 14px 16px;
+      display: none; align-items: center; justify-content: space-between; gap: 10px;
+      box-shadow: 0 10px 26px rgba(33, 24, 18, 0.28); cursor: pointer; border: none; width: calc(100% - 24px);
+    }
+    .cart-bar.show { display: flex; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 15px; margin-bottom: 12px;
+    }
+    .order-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .order-no { font-size: 15px; font-weight: 900; color: var(--brown); }
+    .status-pill {
+      font-size: 10px; font-weight: 800; padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+    }
+    .st-pending { background: var(--orange-soft); color: var(--orange); }
+    .st-paid { background: var(--green-soft); color: var(--green); }
+    .st-cancel { background: var(--red-soft); color: var(--red); }
+    .divider { height: 1px; background: var(--border); margin: 10px 0; }
+    .line-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px 0; }
+    .empty-state {
+      text-align: center; background: var(--card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 28px 18px; color: var(--muted); font-size: 13px;
+    }
+    /* Modals / Bottom Sheets */
+    .overlay {
+      position: fixed; inset: 0; z-index: 50; background: rgba(22, 14, 9, 0.58);
+      display: none; align-items: flex-end; justify-content: center; padding: 0;
+    }
+    @media (min-width: 640px) { .overlay { align-items: center; padding: 16px; } }
+    .overlay.open { display: flex; }
+    .sheet {
+      background: var(--card); width: 100%; max-width: 500px; max-height: 90vh;
+      overflow-y: auto; border-radius: 22px 22px 0 0; padding: 18px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+    }
+    @media (min-width: 640px) { .sheet { border-radius: 22px; } }
+    .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .sheet-head h3 { font-family: Georgia, serif; font-size: 19px; color: var(--ink); }
+    .close-x {
+      width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--paper); color: var(--ink); font-size: 18px; cursor: pointer;
+    }
+    .field { margin-bottom: 11px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field textarea {
+      width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--paper); color: var(--ink); font-size: 14px; outline: none; font-family: inherit;
+    }
+    .field input:focus, .field textarea:focus { border-color: var(--brown); }
+    .opt-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .primary-btn {
+      width: 100%; border: none; border-radius: 14px; background: var(--brown); color: #fff;
+      padding: 13px 16px; font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+    .primary-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .qty-row { display: flex; align-items: center; gap: 12px; }
+    .qty-btn {
+      width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--paper); font-size: 18px; font-weight: 800; cursor: pointer; color: var(--ink);
+    }
+    .dest-card {
+      border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-top: 7px;
+      cursor: pointer; background: var(--paper);
+    }
+    .dest-card.active { border: 2px solid var(--brown); background: var(--sand); }
+    .cart-item {
+      border: 1px solid var(--border); border-radius: 14px; padding: 11px; margin-bottom: 8px; background: var(--paper);
+    }
+    .web-price-note {
+      background: var(--orange-soft); color: var(--orange); border-radius: 12px;
+      padding: 10px 12px; font-size: 12px; font-weight: 600; line-height: 1.45; margin: 10px 0;
+    }
+    .summary-box {
+      background: var(--sand); border: 1px solid var(--gold); border-radius: 14px; padding: 13px; margin: 10px 0 12px;
+    }
+    .summary-total { font-size: 22px; font-weight: 900; color: var(--brown); margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <div class="brand-title">Kopi A/I · Pesan Web</div>
+        <div class="brand-sub">
+          <span>Browser Order (Chrome / Safari)</span>
+          <span class="table-tag" id="headerTableBadge" style="display:none;"></span>
+        </div>
+      </div>
+      <div class="top-actions" id="authHeaderActions">
+        <button type="button" class="pill-btn gold" id="openAuthBtn">Masuk Akun</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="app-banner">
+      <div class="app-banner-icon">★</div>
+      <div>
+        <h2>Pesan Praktis di Browser · Harga Normal Web</h2>
+        <p id="appPromoText">
+          Diskon menu dan <strong>Koin Reward</strong> (belanja min. Rp 100.000 dapat koin untuk tukar diskon atau minuman/makanan gratis) khusus tersedia di <strong>Aplikasi Kopi A/I</strong>.
+        </p>
+      </div>
+    </section>
+
+    <div class="alert" id="alertBox">
+      <span id="alertText"></span>
+      <button type="button" onclick="hideAlert()">Tutup</button>
+    </div>
+
+    <nav class="tabs">
+      <button type="button" class="tab-btn active" id="tabMenuBtn">Katalog Menu</button>
+      <button type="button" class="tab-btn" id="tabOrdersBtn">Pesanan Saya</button>
+    </nav>
+
+    <section id="menuSection">
+      <input type="search" id="searchInput" class="search-box" placeholder="Cari kopi, non-kopi, makanan...">
+      <div class="cat-row" id="categoryRow"></div>
+      <div class="menu-grid" id="menuGrid">
+        <div class="empty-state" style="grid-column:1/-1;">Memuat katalog menu...</div>
+      </div>
+    </section>
+
+    <section id="ordersSection" style="display:none;">
+      <div id="ordersContainer"></div>
+    </section>
+  </main>
+
+  <button type="button" class="cart-bar" id="cartBar">
+    <span id="cartBarSummary">0 menu · Rp 0</span>
+    <span>Checkout &rarr;</span>
+  </button>
+
+  <!-- Options Modal -->
+  <div class="overlay" id="optionsOverlay">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3 id="optTitle">Pilih Opsi</h3>
+        <button type="button" class="close-x" onclick="closeModal('optionsOverlay')">&times;</button>
+      </div>
+      <p id="optPrice" style="font-weight:800; color:var(--brown); margin-bottom:12px;"></p>
+      <div class="field" id="optTempWrap" style="display:none;">
+        <label>Pilih Suhu</label>
+        <div class="opt-group" id="optTempChips"></div>
+      </div>
+      <div class="field" id="optCupWrap" style="display:none;">
+        <label>Pilihan Cup (jika Takeaway)</label>
+        <div class="opt-group" id="optCupChips">
+          <button type="button" class="chip active" data-cup="regular">Cup Biasa (+Rp 0)</button>
+          <button type="button" class="chip" data-cup="premium">Cup Premium (+Rp 2.500)</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Jumlah</label>
+        <div class="qty-row">
+          <button type="button" class="qty-btn" id="optQtyMinus">&minus;</button>
+          <strong id="optQtyVal" style="font-size:16px; min-width:26px; text-align:center;">1</strong>
+          <button type="button" class="qty-btn" id="optQtyPlus">+</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="optNotes">Catatan Item (Opsional)</label>
+        <input id="optNotes" type="text" maxlength="200" placeholder="Misal: sedikit gula / es dipisah">
+      </div>
+      <button type="button" class="primary-btn" id="confirmAddBtn">Tambah ke Keranjang</button>
+    </div>
+  </div>
+
+  <!-- Checkout Modal -->
+  <div class="overlay" id="checkoutOverlay">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3>Keranjang &amp; Checkout Web</h3>
+        <button type="button" class="close-x" onclick="closeModal('checkoutOverlay')">&times;</button>
+      </div>
+
+      <div id="checkoutAccountHint" class="web-price-note" style="display:none;"></div>
+
+      <div id="cartItemsList"></div>
+
+      <div class="field">
+        <label for="coName">Nama Pelanggan</label>
+        <input id="coName" type="text" maxlength="120" placeholder="Nama Anda">
+      </div>
+      <div class="field">
+        <label>Jenis Pesanan</label>
+        <div class="opt-group" id="serviceChips">
+          <button type="button" class="chip" data-service="dine_in">Makan di Tempat</button>
+          <button type="button" class="chip" data-service="takeaway">Takeaway</button>
+        </div>
+      </div>
+      <div class="field" id="coTableWrap">
+        <label for="coTable">Nomor Meja</label>
+        <input id="coTable" type="text" maxlength="20" placeholder="Contoh: 4">
+      </div>
+      <div class="field">
+        <label>Metode Pembayaran</label>
+        <div class="opt-group" id="paymentChips">
+          <button type="button" class="chip active" data-pay="cash">Bayar di Kasir</button>
+          <button type="button" class="chip" data-pay="bank_transfer">Transfer</button>
+        </div>
+        <div id="transferDestWrap" style="display:none; margin-top:8px;"></div>
+      </div>
+      <div class="field">
+        <label for="coNotes">Catatan Pesanan (Opsional)</label>
+        <textarea id="coNotes" rows="2" maxlength="500" placeholder="Catatan tambahan untuk kasir/barista"></textarea>
+      </div>
+
+      <div class="web-price-note">
+        Pesanan lewat website memakai <strong>harga normal (tanpa diskon &amp; tanpa koin)</strong>. Untuk menikmati diskon menu dan Koin Reward, pesan lewat Aplikasi Kopi A/I.
+      </div>
+
+      <div class="summary-box">
+        <div style="font-size:12px; font-weight:700; color:var(--muted);">Total Pembayaran (Harga Normal Web)</div>
+        <div class="summary-total" id="coTotalText">Rp 0</div>
+      </div>
+
+      <button type="button" class="primary-btn" id="submitOrderBtn">Konfirmasi &amp; Buat Pesanan</button>
+    </div>
+  </div>
+
+  <!-- Auth Modal -->
+  <div class="overlay" id="authOverlay">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3 id="authModalTitle">Masuk Akun Customer</h3>
+        <button type="button" class="close-x" onclick="closeModal('authOverlay')">&times;</button>
+      </div>
+      <div class="tabs" style="margin-bottom:12px;">
+        <button type="button" class="tab-btn active" id="authLoginModeBtn">Masuk</button>
+        <button type="button" class="tab-btn" id="authRegModeBtn">Daftar Baru</button>
+      </div>
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginIdentifier">Email atau Nomor HP</label>
+          <input id="loginIdentifier" type="text" required placeholder="email@contoh.com atau 08xxx">
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" required placeholder="Masukkan password akun customer">
+        </div>
+        <button type="submit" class="primary-btn" id="loginSubmitBtn">Masuk &amp; Lanjut Pesan</button>
+      </form>
+      <form id="registerForm" style="display:none;">
+        <div class="field">
+          <label for="regName">Nama Lengkap</label>
+          <input id="regName" type="text" required placeholder="Nama Anda">
+        </div>
+        <div class="field">
+          <label for="regEmail">Email</label>
+          <input id="regEmail" type="email" placeholder="email@contoh.com">
+        </div>
+        <div class="field">
+          <label for="regPhone">Nomor HP</label>
+          <input id="regPhone" type="tel" placeholder="08xxxxxxxxxx">
+        </div>
+        <div class="field">
+          <label for="regPassword">Password (min. 8 karakter)</label>
+          <input id="regPassword" type="password" minlength="8" required placeholder="Minimal 8 karakter">
+        </div>
+        <div class="field">
+          <label for="regPasswordConf">Konfirmasi Password</label>
+          <input id="regPasswordConf" type="password" minlength="8" required placeholder="Ulangi password">
+        </div>
+        <button type="submit" class="primary-btn" id="regSubmitBtn">Daftar Akun Customer</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const INITIAL_TABLE = @json($initialTable);
+      const TOKEN_KEY = 'kopiai_web_token';
+      const USER_KEY = 'kopiai_web_user';
+      const CART_KEY = 'kopiai_web_cart';
+
+      const state = {
+        token: localStorage.getItem(TOKEN_KEY) || '',
+        user: safeParse(localStorage.getItem(USER_KEY), null),
+        categories: [],
+        menus: [],
+        destinations: [],
+        orders: [],
+        selectedCategory: 'Semua',
+        search: '',
+        activeTab: 'menu',
+        cart: safeParse(localStorage.getItem(CART_KEY), []),
+        serviceType: INITIAL_TABLE ? 'dine_in' : 'takeaway',
+        tableNumber: INITIAL_TABLE || '',
+        paymentMethod: 'cash',
+        transferDestId: null,
+        optionMenu: null,
+        optionTemp: 'hot',
+        optionCup: 'regular',
+        optionQty: 1,
+        pendingCheckoutAfterLogin: false,
+        pollTimer: null,
+      };
+
+      function safeParse(raw, fallback) {
+        try { return raw ? JSON.parse(raw) : fallback; } catch (_) { return fallback; }
+      }
+      function rupiah(n) {
+        return 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID');
+      }
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function isDrink(menu) {
+        const c = (menu.category_name || '').toLowerCase();
+        return c === 'kopi' || c === 'non-kopi';
+      }
+      function saveCart() {
+        localStorage.setItem(CART_KEY, JSON.stringify(state.cart));
+      }
+      function saveAuth(token, user) {
+        state.token = token || '';
+        state.user = user || null;
+        if (state.token) localStorage.setItem(TOKEN_KEY, state.token);
+        else localStorage.removeItem(TOKEN_KEY);
+        if (state.user) localStorage.setItem(USER_KEY, JSON.stringify(state.user));
+        else localStorage.removeItem(USER_KEY);
+        renderAuthHeader();
+      }
+
+      window.hideAlert = function () {
+        document.getElementById('alertBox').className = 'alert';
+      };
+      function showAlert(msg, isErr) {
+        const box = document.getElementById('alertBox');
+        document.getElementById('alertText').textContent = msg;
+        box.className = 'alert show ' + (isErr ? 'err' : 'ok');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      window.closeModal = function (id) {
+        document.getElementById(id).classList.remove('open');
+      };
+      function openModal(id) {
+        document.getElementById(id).classList.add('open');
+      }
+
+      async function api(path, opts) {
+        const headers = Object.assign({
+          'Accept': 'application/json',
+          'X-Client-Channel': 'web',
+        }, (opts && opts.headers) || {});
+        if (opts && opts.body && !headers['Content-Type']) {
+          headers['Content-Type'] = 'application/json';
+        }
+        if (state.token) {
+          headers['Authorization'] = 'Bearer ' + state.token;
+        }
+        const res = await fetch('/api' + path, Object.assign({}, opts, { headers }));
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          let errMsg = data.message || 'Permintaan gagal (' + res.status + ')';
+          if (data.errors) {
+            const first = Object.values(data.errors).flat()[0];
+            if (first) errMsg = first;
+          }
+          const err = new Error(errMsg);
+          err.status = res.status;
+          throw err;
+        }
+        return data;
+      }
+
+      function renderAuthHeader() {
+        const wrap = document.getElementById('authHeaderActions');
+        if (state.token && state.user) {
+          wrap.innerHTML =
+            `<span class="pill-btn" style="cursor:default;">${esc(state.user.name)}</span>` +
+            `<button type="button" class="pill-btn" id="logoutBtn">Keluar</button>`;
+          document.getElementById('logoutBtn').addEventListener('click', doLogout);
+          const coName = document.getElementById('coName');
+          if (!coName.value.trim()) coName.value = state.user.name || '';
+        } else {
+          wrap.innerHTML = `<button type="button" class="pill-btn gold" id="openAuthBtn">Masuk Akun</button>`;
+          document.getElementById('openAuthBtn').addEventListener('click', () => openModal('authOverlay'));
+        }
+      }
+
+      async function doLogout() {
+        try { await api('/logout', { method: 'POST' }); } catch (_) {}
+        saveAuth('', null);
+        state.orders = [];
+        renderOrders();
+        showAlert('Anda telah keluar dari akun.', false);
+      }
+
+      function renderCategories() {
+        const row = document.getElementById('categoryRow');
+        const names = ['Semua', ...state.categories.map((c) => c.name)];
+        row.innerHTML = names.map((name) => {
+          const active = state.selectedCategory === name ? ' active' : '';
+          return `<button type="button" class="chip${active}" data-cat="${esc(name)}">${esc(name)}</button>`;
+        }).join('');
+        row.querySelectorAll('.chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.selectedCategory = btn.dataset.cat;
+            renderCategories();
+            renderMenus();
+          });
+        });
+      }
+
+      function renderMenus() {
+        const grid = document.getElementById('menuGrid');
+        const q = state.search.trim().toLowerCase();
+        const filtered = state.menus.filter((m) => {
+          const catOk = state.selectedCategory === 'Semua' || m.category_name === state.selectedCategory;
+          const qOk = !q || (m.name || '').toLowerCase().includes(q) || (m.description || '').toLowerCase().includes(q);
+          return catOk && qOk;
+        });
+        if (!filtered.length) {
+          grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Tidak ada menu yang cocok.</div>`;
+          return;
+        }
+        grid.innerHTML = filtered.map((m) => {
+          const stock = Number(m.stock || 0);
+          const unavailable = Number(m.is_available) === 0 || stock <= 0;
+          const img = m.image_url || (m.image_urls && m.image_urls[0]) || '';
+          const thumb = img
+            ? `<img src="${esc(img)}" alt="${esc(m.name)}" loading="lazy">`
+            : `<span class="menu-placeholder">☕</span>`;
+          return `
+            <article class="menu-card">
+              <div class="menu-thumb">
+                ${thumb}
+                ${unavailable ? '<span class="sold-badge">KOSONG</span>' : ''}
+              </div>
+              <div class="menu-body">
+                <div class="menu-cat">${esc(m.category_name || 'Menu')}</div>
+                <div class="menu-name">${esc(m.name)}</div>
+                ${m.description ? `<div class="menu-desc">${esc(m.description)}</div>` : ''}
+                <div class="menu-price">${rupiah(m.price)}</div>
+                <div class="menu-foot">
+                  <span class="stock-txt ${unavailable || stock <= 5 ? 'low' : ''}">${unavailable ? 'Kosong' : 'Stok ' + stock}</span>
+                  <button type="button" class="add-btn" data-id="${m.id}" ${unavailable ? 'disabled' : ''}>${unavailable ? 'Kosong' : '+ Tambah'}</button>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+        grid.querySelectorAll('.add-btn:not(:disabled)').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const menu = state.menus.find((x) => Number(x.id) === Number(btn.dataset.id));
+            if (menu) openOptions(menu);
+          });
+        });
+      }
+
+      function openOptions(menu) {
+        state.optionMenu = menu;
+        state.optionQty = 1;
+        state.optionCup = 'regular';
+        document.getElementById('optTitle').textContent = menu.name;
+        document.getElementById('optPrice').textContent = rupiah(menu.price) + ' (Harga Normal Web)';
+        document.getElementById('optQtyVal').textContent = '1';
+        document.getElementById('optNotes').value = '';
+
+        const drink = isDrink(menu);
+        const tempWrap = document.getElementById('optTempWrap');
+        const cupWrap = document.getElementById('optCupWrap');
+        if (drink) {
+          const temps = (Array.isArray(menu.temperature_options) && menu.temperature_options.length)
+            ? menu.temperature_options : ['hot', 'cold'];
+          state.optionTemp = temps[0];
+          tempWrap.style.display = 'block';
+          cupWrap.style.display = 'block';
+          const tempChips = document.getElementById('optTempChips');
+          tempChips.innerHTML = temps.map((t) =>
+            `<button type="button" class="chip ${t === state.optionTemp ? 'active' : ''}" data-temp="${t}">${t === 'hot' ? 'Panas' : 'Dingin'}</button>`
+          ).join('');
+          tempChips.querySelectorAll('.chip').forEach((c) => {
+            c.addEventListener('click', () => {
+              state.optionTemp = c.dataset.temp;
+              tempChips.querySelectorAll('.chip').forEach((x) => x.classList.toggle('active', x.dataset.temp === state.optionTemp));
+            });
+          });
+          document.querySelectorAll('#optCupChips .chip').forEach((c) => {
+            c.classList.toggle('active', c.dataset.cup === 'regular');
+          });
+        } else {
+          state.optionTemp = null;
+          tempWrap.style.display = 'none';
+          cupWrap.style.display = 'none';
+        }
+        openModal('optionsOverlay');
+      }
+
+      function cartLineTotal(line) {
+        const extra = (state.serviceType === 'takeaway' && line.is_drink && line.cup_type === 'premium') ? 2500 : 0;
+        return (Number(line.price) + extra) * Number(line.quantity);
+      }
+
+      function renderCartBar() {
+        const bar = document.getElementById('cartBar');
+        const count = state.cart.reduce((s, l) => s + Number(l.quantity), 0);
+        const total = state.cart.reduce((s, l) => s + cartLineTotal(l), 0);
+        if (count > 0 && state.activeTab === 'menu') {
+          document.getElementById('cartBarSummary').textContent = `${count} menu · ${rupiah(total)}`;
+          bar.classList.add('show');
+        } else {
+          bar.classList.remove('show');
+        }
+      }
+
+      function renderCheckout() {
+        const hint = document.getElementById('checkoutAccountHint');
+        if (!state.token || !state.user) {
+          hint.style.display = 'block';
+          hint.textContent = 'Anda belum masuk. Saat menekan Konfirmasi Pesanan, Anda akan diminta masuk menggunakan akun customer Kopi A/I.';
+        } else if (state.user.role !== 'customer') {
+          hint.style.display = 'block';
+          hint.textContent = 'Akun yang aktif berstatus ' + state.user.role + '. Silakan keluar dan masuk menggunakan akun customer untuk memesan.';
+        } else {
+          hint.style.display = 'none';
+          const coName = document.getElementById('coName');
+          if (!coName.value.trim()) coName.value = state.user.name || '';
+        }
+
+        document.querySelectorAll('#serviceChips .chip').forEach((c) => {
+          c.classList.toggle('active', c.dataset.service === state.serviceType);
+        });
+        document.getElementById('coTableWrap').style.display = state.serviceType === 'dine_in' ? 'block' : 'none';
+        document.getElementById('coTable').value = state.tableNumber;
+
+        document.querySelectorAll('#paymentChips .chip').forEach((c) => {
+          c.classList.toggle('active', c.dataset.pay === state.paymentMethod);
+        });
+        const destWrap = document.getElementById('transferDestWrap');
+        if (state.paymentMethod === 'bank_transfer') {
+          destWrap.style.display = 'block';
+          if (!state.destinations.length) {
+            destWrap.innerHTML = `<div style="font-size:12px;color:var(--muted);">Belum ada tujuan transfer aktif.</div>`;
+          } else {
+            destWrap.innerHTML = state.destinations.map((d) => {
+              const active = Number(state.transferDestId) === Number(d.id) ? ' active' : '';
+              return `
+                <div class="dest-card${active}" data-dest="${d.id}">
+                  <div style="font-weight:800;font-size:13px;">${esc((d.provider || '').toUpperCase().replace('_', ' '))}</div>
+                  <div style="font-size:12px;color:var(--muted);">a.n. ${esc(d.account_name)}</div>
+                  <div style="font-size:13px;font-weight:700;color:var(--brown);">${esc(d.account_number)}</div>
+                </div>`;
+            }).join('');
+            destWrap.querySelectorAll('.dest-card').forEach((el) => {
+              el.addEventListener('click', () => {
+                state.transferDestId = Number(el.dataset.dest);
+                renderCheckout();
+              });
+            });
+          }
+        } else {
+          destWrap.style.display = 'none';
+        }
+
+        const list = document.getElementById('cartItemsList');
+        if (!state.cart.length) {
+          list.innerHTML = `<div class="empty-state" style="margin-bottom:12px;">Keranjang masih kosong.</div>`;
+        } else {
+          list.innerHTML = state.cart.map((line, idx) => {
+            const extras = [];
+            if (line.temperature) extras.push(line.temperature === 'hot' ? 'Panas' : 'Dingin');
+            if (state.serviceType === 'takeaway' && line.is_drink) {
+              extras.push(line.cup_type === 'premium' ? 'Cup Premium (+Rp 2.500)' : 'Cup Biasa');
+            }
+            return `
+              <div class="cart-item">
+                <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
+                  <div>
+                    <div style="font-weight:800;font-size:13px;">${esc(line.name)}</div>
+                    ${extras.length ? `<div style="font-size:11px;color:var(--muted);">${esc(extras.join(' · '))}</div>` : ''}
+                    ${line.item_notes ? `<div style="font-size:11px;color:var(--brown);">Catatan: ${esc(line.item_notes)}</div>` : ''}
+                  </div>
+                  <div style="font-weight:800;color:var(--brown);font-size:13px;">${rupiah(cartLineTotal(line))}</div>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:8px;">
+                  <button type="button" class="qty-btn" style="width:30px;height:30px;font-size:15px;" data-dec="${idx}">&minus;</button>
+                  <strong>${line.quantity}</strong>
+                  <button type="button" class="qty-btn" style="width:30px;height:30px;font-size:15px;" data-inc="${idx}">+</button>
+                  <button type="button" style="border:none;background:none;color:var(--red);font-weight:700;font-size:12px;cursor:pointer;margin-left:6px;" data-del="${idx}">Hapus</button>
+                </div>
+              </div>`;
+          }).join('');
+          list.querySelectorAll('[data-dec]').forEach((b) => b.addEventListener('click', () => {
+            const i = Number(b.dataset.dec);
+            if (state.cart[i].quantity <= 1) state.cart.splice(i, 1);
+            else state.cart[i].quantity--;
+            saveCart(); renderCheckout(); renderCartBar();
+          }));
+          list.querySelectorAll('[data-inc]').forEach((b) => b.addEventListener('click', () => {
+            const i = Number(b.dataset.inc);
+            if (state.cart[i].quantity < 50) state.cart[i].quantity++;
+            saveCart(); renderCheckout(); renderCartBar();
+          }));
+          list.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
+            state.cart.splice(Number(b.dataset.del), 1);
+            saveCart(); renderCheckout(); renderCartBar();
+          }));
+        }
+
+        const total = state.cart.reduce((s, l) => s + cartLineTotal(l), 0);
+        document.getElementById('coTotalText').textContent = rupiah(total);
+        document.getElementById('submitOrderBtn').disabled = !state.cart.length;
+      }
+
+      function renderOrders() {
+        const container = document.getElementById('ordersContainer');
+        if (!state.token || !state.user) {
+          container.innerHTML = `
+            <div class="empty-state">
+              <p style="margin-bottom:12px;">Masuk menggunakan akun customer Anda untuk melihat status dan riwayat pesanan.</p>
+              <button type="button" class="primary-btn" style="max-width:240px;" id="ordersLoginBtn">Masuk Akun Customer</button>
+            </div>`;
+          document.getElementById('ordersLoginBtn').addEventListener('click', () => openModal('authOverlay'));
+          return;
+        }
+        if (state.user.role !== 'customer') {
+          container.innerHTML = `<div class="empty-state">Akun Anda berperan sebagai <strong>${esc(state.user.role)}</strong>. Halaman ini khusus akun customer.</div>`;
+          return;
+        }
+        if (!state.orders.length) {
+          container.innerHTML = `<div class="empty-state">Belum ada pesanan. Pilih menu favorit Anda terlebih dahulu.</div>`;
+          return;
+        }
+        container.innerHTML = state.orders.map((o) => {
+          const isCancel = o.order_status === 'cancelled' || o.payment_status === 'failed';
+          const isDone = o.order_status === 'completed';
+          const isPaid = o.payment_status === 'paid';
+          const pillClass = isCancel ? 'st-cancel' : (isDone || isPaid ? 'st-paid' : 'st-pending');
+          const pillText = isCancel ? 'DIBATALKAN' : (isDone ? 'SELESAI · SIAP' : (isPaid ? 'DIPROSES BARISTA' : 'MENUNGGU BAYAR'));
+          const channelBadge = o.order_channel === 'web' ? '🌐 Web' : '📱 Aplikasi';
+          const lines = (o.items || []).map((it) => {
+            const freeTag = Number(it.is_free_reward) ? ' (GRATIS KOIN)' : '';
+            const temp = it.temperature ? ` (${it.temperature === 'hot' ? 'panas' : 'dingin'})` : '';
+            return `<div class="line-row"><span>${esc(it.item_name_snapshot)}${temp} &times;${it.quantity}${freeTag}</span><strong>${rupiah(it.line_total)}</strong></div>`;
+          }).join('');
+          return `
+            <article class="card">
+              <div class="order-head">
+                <div>
+                  <div class="order-no">${esc(o.order_number)}</div>
+                  <div style="font-size:12px;color:var(--muted);margin-top:2px;">
+                    ${channelBadge} · ${o.service_type === 'dine_in' ? 'Makan di tempat' + (o.table_number ? ' · Meja ' + esc(o.table_number) : '') : 'Takeaway'}
+                  </div>
+                </div>
+                <span class="status-pill ${pillClass}">${pillText}</span>
+              </div>
+              <div class="divider"></div>
+              ${lines}
+              <div class="divider"></div>
+              <div class="line-row" style="align-items:center;">
+                <span style="color:var(--muted);font-size:12px;">Total Pembayaran</span>
+                <strong style="font-size:18px;color:var(--brown);">${rupiah(o.total_amount)}</strong>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      async function loadCatalog() {
+        try {
+          const [catRes, menuRes, destRes] = await Promise.all([
+            api('/categories'),
+            api('/menu-items?channel=web'),
+            api('/transfer-destinations'),
+          ]);
+          state.categories = catRes.data || [];
+          state.menus = menuRes.data || [];
+          state.destinations = destRes.data || [];
+          if (menuRes.has_app_discounts) {
+            document.getElementById('appPromoText').innerHTML =
+              'Saat ini ada <strong>promo diskon menu aktif khusus Aplikasi Kopi A/I</strong>! Website memakai harga normal. Install Aplikasi untuk nikmati diskon &amp; Koin Reward (belanja min. Rp 100.000).';
+          }
+          renderCategories();
+          renderMenus();
+        } catch (err) {
+          showAlert(err.message || 'Gagal memuat katalog menu.', true);
+        }
+      }
+
+      async function loadOrders() {
+        if (!state.token || !state.user || state.user.role !== 'customer') {
+          renderOrders();
+          return;
+        }
+        try {
+          const res = await api('/orders');
+          state.orders = res.data || [];
+          renderOrders();
+        } catch (err) {
+          if (err.status === 401) {
+            saveAuth('', null);
+            renderOrders();
+          }
+        }
+      }
+
+      async function verifySession() {
+        if (!state.token) return;
+        try {
+          const res = await api('/user');
+          if (res.user) saveAuth(state.token, res.user);
+        } catch (_) {
+          saveAuth('', null);
+        }
+      }
+
+      function setTab(tab) {
+        state.activeTab = tab;
+        document.getElementById('tabMenuBtn').classList.toggle('active', tab === 'menu');
+        document.getElementById('tabOrdersBtn').classList.toggle('active', tab === 'orders');
+        document.getElementById('menuSection').style.display = tab === 'menu' ? 'block' : 'none';
+        document.getElementById('ordersSection').style.display = tab === 'orders' ? 'block' : 'none';
+        renderCartBar();
+        if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+        if (tab === 'orders') {
+          loadOrders();
+          state.pollTimer = setInterval(loadOrders, 8000);
+        }
+      }
+
+      // Wire events
+      if (state.tableNumber) {
+        const badge = document.getElementById('headerTableBadge');
+        badge.textContent = 'Meja ' + state.tableNumber;
+        badge.style.display = 'inline-block';
+      }
+
+      document.getElementById('tabMenuBtn').addEventListener('click', () => setTab('menu'));
+      document.getElementById('tabOrdersBtn').addEventListener('click', () => setTab('orders'));
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        state.search = e.target.value;
+        renderMenus();
+      });
+
+      document.querySelectorAll('#optCupChips .chip').forEach((c) => {
+        c.addEventListener('click', () => {
+          state.optionCup = c.dataset.cup;
+          document.querySelectorAll('#optCupChips .chip').forEach((x) => x.classList.toggle('active', x.dataset.cup === state.optionCup));
+        });
+      });
+      document.getElementById('optQtyMinus').addEventListener('click', () => {
+        if (state.optionQty > 1) { state.optionQty--; document.getElementById('optQtyVal').textContent = state.optionQty; }
+      });
+      document.getElementById('optQtyPlus').addEventListener('click', () => {
+        if (state.optionQty < 50) { state.optionQty++; document.getElementById('optQtyVal').textContent = state.optionQty; }
+      });
+      document.getElementById('confirmAddBtn').addEventListener('click', () => {
+        const m = state.optionMenu;
+        if (!m) return;
+        const notes = document.getElementById('optNotes').value.trim();
+        const drink = isDrink(m);
+        const existing = state.cart.find((l) =>
+          Number(l.menu_item_id) === Number(m.id) &&
+          l.temperature === (drink ? state.optionTemp : null) &&
+          l.cup_type === (drink ? state.optionCup : null) &&
+          (l.item_notes || '') === notes
+        );
+        if (existing) {
+          existing.quantity = Math.min(50, existing.quantity + state.optionQty);
+        } else {
+          state.cart.push({
+            menu_item_id: m.id,
+            name: m.name,
+            price: Number(m.price || 0),
+            is_drink: drink,
+            temperature: drink ? state.optionTemp : null,
+            cup_type: drink ? state.optionCup : null,
+            quantity: state.optionQty,
+            item_notes: notes || null,
+          });
+        }
+        saveCart();
+        closeModal('optionsOverlay');
+        renderCartBar();
+        showAlert(`${m.name} ditambahkan ke keranjang.`, false);
+      });
+
+      document.getElementById('cartBar').addEventListener('click', () => {
+        renderCheckout();
+        openModal('checkoutOverlay');
+      });
+
+      document.querySelectorAll('#serviceChips .chip').forEach((c) => {
+        c.addEventListener('click', () => {
+          state.serviceType = c.dataset.service;
+          renderCheckout();
+          renderCartBar();
+        });
+      });
+      document.getElementById('coTable').addEventListener('input', (e) => {
+        state.tableNumber = e.target.value;
+      });
+      document.querySelectorAll('#paymentChips .chip').forEach((c) => {
+        c.addEventListener('click', () => {
+          state.paymentMethod = c.dataset.pay;
+          renderCheckout();
+        });
+      });
+
+      document.getElementById('submitOrderBtn').addEventListener('click', async () => {
+        if (!state.cart.length) return;
+        if (!state.token || !state.user) {
+          state.pendingCheckoutAfterLogin = true;
+          closeModal('checkoutOverlay');
+          openModal('authOverlay');
+          showAlert('Masuk menggunakan akun customer Anda terlebih dahulu. Keranjang tetap tersimpan.', false);
+          return;
+        }
+        if (state.user.role !== 'customer') {
+          showAlert('Pesanan web hanya dapat dibuat dengan akun customer.', true);
+          return;
+        }
+        const customerName = document.getElementById('coName').value.trim();
+        if (!customerName) {
+          showAlert('Isi nama pelanggan terlebih dahulu.', true);
+          return;
+        }
+        if (state.paymentMethod === 'bank_transfer' && !state.transferDestId) {
+          showAlert('Pilih tujuan transfer yang tersedia.', true);
+          return;
+        }
+        const btn = document.getElementById('submitOrderBtn');
+        btn.disabled = true;
+        btn.textContent = 'Mengirim Pesanan...';
+        try {
+          const payload = {
+            order_channel: 'web',
+            customer_name: customerName,
+            customer_phone: state.user.phone || null,
+            service_type: state.serviceType,
+            table_number: state.serviceType === 'dine_in' ? (state.tableNumber.trim() || null) : null,
+            notes: document.getElementById('coNotes').value.trim() || null,
+            payment_method: state.paymentMethod,
+            transfer_destination_id: state.paymentMethod === 'bank_transfer' ? state.transferDestId : null,
+            items: state.cart.map((l) => ({
+              menu_item_id: l.menu_item_id,
+              quantity: l.quantity,
+              temperature: l.is_drink ? l.temperature : null,
+              cup_type: (state.serviceType === 'takeaway' && l.is_drink) ? (l.cup_type || 'regular') : null,
+              item_notes: l.item_notes || null,
+            })),
+          };
+          const res = await api('/orders', { method: 'POST', body: JSON.stringify(payload) });
+          state.cart = [];
+          saveCart();
+          document.getElementById('coNotes').value = '';
+          closeModal('checkoutOverlay');
+          setTab('orders');
+          showAlert(`Pesanan ${res.data.order_number} berhasil dibuat (Harga Normal Web). Silakan selesaikan pembayaran di kasir.`, false);
+        } catch (err) {
+          showAlert(err.message || 'Gagal membuat pesanan.', true);
+        } finally {
+          btn.disabled = !state.cart.length;
+          btn.textContent = 'Konfirmasi & Buat Pesanan';
+        }
+      });
+
+      // Auth modal switching & submit
+      function setAuthMode(mode) {
+        const isLogin = mode === 'login';
+        document.getElementById('authLoginModeBtn').classList.toggle('active', isLogin);
+        document.getElementById('authRegModeBtn').classList.toggle('active', !isLogin);
+        document.getElementById('loginForm').style.display = isLogin ? 'block' : 'none';
+        document.getElementById('registerForm').style.display = isLogin ? 'none' : 'block';
+        document.getElementById('authModalTitle').textContent = isLogin ? 'Masuk Akun Customer' : 'Daftar Akun Customer';
+      }
+      document.getElementById('authLoginModeBtn').addEventListener('click', () => setAuthMode('login'));
+      document.getElementById('authRegModeBtn').addEventListener('click', () => setAuthMode('register'));
+
+      document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('loginSubmitBtn');
+        btn.disabled = true;
+        try {
+          const res = await api('/login', {
+            method: 'POST',
+            body: JSON.stringify({
+              identifier: document.getElementById('loginIdentifier').value.trim(),
+              password: document.getElementById('loginPassword').value,
+              channel: 'web',
+            }),
+          });
+          saveAuth(res.token, res.user);
+          closeModal('authOverlay');
+          document.getElementById('loginPassword').value = '';
+          if (res.user && res.user.role !== 'customer') {
+            showAlert('Akun ini berstatus ' + res.user.role + '. Gunakan akun customer untuk memesan dari website.', true);
+          } else {
+            showAlert('Selamat datang, ' + (res.user ? res.user.name : 'Pelanggan') + '!', false);
+            if (state.pendingCheckoutAfterLogin && state.cart.length) {
+              state.pendingCheckoutAfterLogin = false;
+              renderCheckout();
+              openModal('checkoutOverlay');
+            } else if (state.activeTab === 'orders') {
+              loadOrders();
+            }
+          }
+        } catch (err) {
+          showAlert(err.message || 'Login gagal.', true);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById('registerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('regSubmitBtn');
+        btn.disabled = true;
+        try {
+          const res = await api('/register', {
+            method: 'POST',
+            body: JSON.stringify({
+              name: document.getElementById('regName').value.trim(),
+              email: document.getElementById('regEmail').value.trim() || null,
+              phone: document.getElementById('regPhone').value.trim() || null,
+              password: document.getElementById('regPassword').value,
+              password_confirmation: document.getElementById('regPasswordConf').value,
+              channel: 'web',
+            }),
+          });
+          saveAuth(res.token, res.user);
+          closeModal('authOverlay');
+          showAlert('Akun customer berhasil dibuat. Selamat memesan!', false);
+          if (state.pendingCheckoutAfterLogin && state.cart.length) {
+            state.pendingCheckoutAfterLogin = false;
+            renderCheckout();
+            openModal('checkoutOverlay');
+          }
+        } catch (err) {
+          showAlert(err.message || 'Registrasi gagal.', true);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // Init
+      renderAuthHeader();
+      renderCartBar();
+      verifySession().then(() => { if (state.activeTab === 'orders') loadOrders(); });
+      loadCatalog();
+    })();
+  </script>
+</body>
+</html>
