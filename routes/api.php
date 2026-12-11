@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Support\OrderReceipt;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -393,11 +394,11 @@ $deductOrderInventory = function (int $orderId, int $userId, string $orderNumber
     }
 };
 
-$loadOrders = function (?int $customerUserId = null, bool $staffView = false) {
+$loadOrders = function (?int $customerUserId = null, bool $staffView = false, string $baseUrl = '') {
     $latestPaymentIds = DB::table('payments')->select('order_id')->selectRaw('MAX(id) as payment_id')->groupBy('order_id');
     $latestPayments = DB::table('payments as payment')
         ->joinSub($latestPaymentIds, 'latest', fn ($join) => $join->on('latest.payment_id', '=', 'payment.id'))
-        ->select('payment.order_id', 'payment.method');
+        ->select('payment.order_id', 'payment.method', 'payment.paid_at', 'payment.provider_payload');
     $query = DB::table('orders as o')
         ->leftJoinSub($latestPayments, 'p', fn ($join) => $join->on('p.order_id', '=', 'o.id'))
         ->leftJoin('users as creator', 'creator.id', '=', 'o.created_by')
@@ -409,6 +410,7 @@ $loadOrders = function (?int $customerUserId = null, bool $staffView = false) {
             'o.payment_status', 'o.order_channel', 'o.coins_earned',
             'o.coins_spent', 'o.coin_discount_amount', 'o.coin_reward_type',
             'o.coin_reward_summary', 'o.created_at', 'p.method as payment_method',
+            'p.paid_at', 'p.provider_payload',
             'creator.name as created_by_name',
         ])
         ->orderByDesc('o.created_at');
@@ -435,7 +437,14 @@ $loadOrders = function (?int $customerUserId = null, bool $staffView = false) {
             ])
             ->groupBy('order_id');
 
-    return $orders->map(function ($order) use ($itemsByOrder) {
+    return $orders->map(function ($order) use ($itemsByOrder, $baseUrl) {
+        $transferMeta = OrderReceipt::parseTransferPayload($order->provider_payload ?? null);
+        $order->transfer_confirmed = $transferMeta['transfer_confirmed'];
+        $order->transfer_confirmed_at = $transferMeta['transfer_confirmed_at'];
+        $order->transfer_proof_note = $transferMeta['transfer_proof_note'];
+        $order->receipt_url = OrderReceipt::url($baseUrl, (int) $order->id, (string) $order->order_number);
+        unset($order->provider_payload);
+
         $order->items = ($itemsByOrder->get($order->id) ?? collect())
             ->map(function ($item) {
                 unset($item->order_id);
@@ -446,9 +455,9 @@ $loadOrders = function (?int $customerUserId = null, bool $staffView = false) {
     })->values();
 };
 
-$placeOrder = function (Request $request, bool $staffOrder) use ($assertInventoryUnlocked, $assertBusinessDayOpen, $resolveOrderChannel, $calculateMenuRewardCoinCost, $rupiahPerCoin) {
+$placeOrder = function (Request $request, bool $staffOrder, bool $guestWebOrder = false) use ($assertInventoryUnlocked, $assertBusinessDayOpen, $resolveOrderChannel, $calculateMenuRewardCoinCost, $rupiahPerCoin) {
     $validated = $request->validate([
-        'customer_name' => ['required', 'string', 'max:120'],
+        'customer_name' => [$guestWebOrder ? 'nullable' : 'required', 'string', 'max:120'],
         'customer_phone' => ['nullable', 'string', 'max:30'],
         'service_type' => ['required', 'in:dine_in,takeaway'],
         'table_number' => ['nullable', 'string', 'max:20'],
@@ -469,7 +478,29 @@ $placeOrder = function (Request $request, bool $staffOrder) use ($assertInventor
         'items.*.item_notes' => ['nullable', 'string', 'max:500'],
     ]);
 
-    $orderChannel = $staffOrder ? 'staff' : $resolveOrderChannel($request);
+    if ($guestWebOrder) {
+        $tableNumber = trim((string) ($validated['table_number'] ?? ''));
+        $customerName = trim((string) ($validated['customer_name'] ?? ''));
+        if ($validated['service_type'] === 'dine_in') {
+            if ($tableNumber === '') {
+                throw ValidationException::withMessages([
+                    'table_number' => ['Masukkan nomor meja untuk pesanan makan di tempat.'],
+                ]);
+            }
+            $validated['table_number'] = $tableNumber;
+            $validated['customer_name'] = $customerName !== '' ? $customerName : ('Meja ' . $tableNumber);
+        } else {
+            if ($customerName === '') {
+                throw ValidationException::withMessages([
+                    'customer_name' => ['Masukkan nama pelanggan untuk pesanan takeaway.'],
+                ]);
+            }
+            $validated['customer_name'] = $customerName;
+            $validated['table_number'] = null;
+        }
+    }
+
+    $orderChannel = $guestWebOrder ? 'web' : ($staffOrder ? 'staff' : $resolveOrderChannel($request));
     $requestedRewardType = $validated['coin_reward_type'] ?? null;
     $hasAnyCoinParam = $requestedRewardType !== null || !empty($validated['redeem_coins']) || !empty($validated['free_reward_menu_item_id']);
     if (!$staffOrder && $orderChannel === 'web' && $hasAnyCoinParam) {
@@ -500,7 +531,7 @@ $placeOrder = function (Request $request, bool $staffOrder) use ($assertInventor
         ]);
     }
 
-    return DB::transaction(function () use ($validated, $regularItems, $request, $staffOrder, $orderChannel, $requestedRewardType, $assertInventoryUnlocked, $assertBusinessDayOpen, $calculateMenuRewardCoinCost, $rupiahPerCoin) {
+    return DB::transaction(function () use ($validated, $regularItems, $request, $staffOrder, $guestWebOrder, $orderChannel, $requestedRewardType, $assertInventoryUnlocked, $assertBusinessDayOpen, $calculateMenuRewardCoinCost, $rupiahPerCoin) {
         $assertBusinessDayOpen();
         $assertInventoryUnlocked();
         $transferDestinationId = null;
@@ -741,7 +772,7 @@ $placeOrder = function (Request $request, bool $staffOrder) use ($assertInventor
         $paymentStatus = $validated['payment_method'] === 'cash' ? 'cash_due' : 'pending';
         $orderId = DB::table('orders')->insertGetId([
             'order_number' => $orderNumber,
-            'user_id' => $staffOrder ? null : $request->user()->id,
+            'user_id' => ($staffOrder || $guestWebOrder) ? null : $request->user()->id,
             'created_by' => $staffOrder ? $request->user()->id : null,
             'customer_name' => $validated['customer_name'],
             'customer_phone' => $validated['customer_phone'] ?? null,
@@ -768,7 +799,7 @@ $placeOrder = function (Request $request, bool $staffOrder) use ($assertInventor
             DB::table('order_items')->insert(['order_id' => $orderId] + $item);
         }
 
-        if ($coinsSpent > 0 && !$staffOrder) {
+        if ($coinsSpent > 0 && !$staffOrder && !$guestWebOrder) {
             $updatedCoinBalance = max(0, $currentCoinBalance - $coinsSpent);
             DB::table('users')->where('id', $request->user()->id)->update([
                 'coin_balance' => $updatedCoinBalance,
@@ -799,9 +830,16 @@ $placeOrder = function (Request $request, bool $staffOrder) use ($assertInventor
             'updated_at' => $now,
         ]);
 
+        $receiptToken = OrderReceipt::token((int) $orderId, $orderNumber);
+        $receiptUrl = OrderReceipt::url($request->getSchemeAndHttpHost(), (int) $orderId, $orderNumber);
+
         return response()->json([
             'success' => true,
-            'message' => 'Pesanan berhasil dibuat. Silakan bayar ke kasir agar diproses.',
+            'message' => $guestWebOrder
+                ? ($validated['payment_method'] === 'bank_transfer'
+                    ? 'Pesanan masuk ke antrean. Selesaikan transfer lalu tandai status transfer.'
+                    : 'Pesanan masuk ke antrean. Tunjukkan bukti pesanan ke kasir untuk pembayaran.')
+                : 'Pesanan berhasil dibuat. Silakan bayar ke kasir agar diproses.',
             'data' => [
                 'id' => $orderId,
                 'order_id' => $orderId,
@@ -818,6 +856,8 @@ $placeOrder = function (Request $request, bool $staffOrder) use ($assertInventor
                 'coin_reward_type' => $coinRewardType,
                 'coin_reward_summary' => $coinRewardSummary,
                 'coin_balance' => $updatedCoinBalance,
+                'receipt_token' => $receiptToken,
+                'receipt_url' => $receiptUrl,
             ],
         ], 201);
     });
@@ -917,6 +957,76 @@ Route::get('/transfer-destinations', function () {
         ->get(['id', 'provider', 'account_name', 'account_number', 'is_active']);
     return response()->json(['success' => true, 'data' => $rows]);
 });
+
+// Pesanan website tanpa akun: makan di tempat cukup nomor meja, takeaway cukup nama pelanggan.
+Route::post('/web/orders', function (Request $request) use ($placeOrder) {
+    return $placeOrder($request, false, true);
+})->middleware('throttle:20,1');
+
+Route::get('/web/orders/{orderNumber}', function (Request $request, string $orderNumber) {
+    $order = OrderReceipt::findByOrderNumber($orderNumber, $request->getSchemeAndHttpHost());
+    if (!$order) {
+        return response()->json(['success' => false, 'message' => 'Pesanan tidak ditemukan.'], 404);
+    }
+    if (!OrderReceipt::hasValidToken((int) $order->id, (string) $order->order_number, (string) $request->query('token', ''))) {
+        return response()->json(['success' => false, 'message' => 'Akses bukti pesanan tidak valid.'], 403);
+    }
+
+    return response()->json(['success' => true, 'data' => $order]);
+});
+
+Route::post('/web/orders/{orderNumber}/transfer-confirm', function (Request $request, string $orderNumber) {
+    $data = $request->validate([
+        'token' => ['required', 'string', 'max:128'],
+        'transfer_confirmed' => ['required', 'boolean'],
+        'transfer_proof_note' => ['nullable', 'string', 'max:200'],
+    ]);
+
+    $order = DB::table('orders')->where('order_number', $orderNumber)->first(['id', 'order_number', 'payment_status', 'order_status']);
+    if (!$order) {
+        return response()->json(['success' => false, 'message' => 'Pesanan tidak ditemukan.'], 404);
+    }
+    if (!OrderReceipt::hasValidToken((int) $order->id, (string) $order->order_number, $data['token'])) {
+        return response()->json(['success' => false, 'message' => 'Akses bukti pesanan tidak valid.'], 403);
+    }
+    if ($order->order_status === 'cancelled' || $order->payment_status === 'cancelled') {
+        return response()->json(['success' => false, 'message' => 'Pesanan sudah dibatalkan.'], 422);
+    }
+    if ($order->payment_status === 'paid') {
+        return response()->json(['success' => false, 'message' => 'Pembayaran sudah dikonfirmasi lunas oleh kasir.'], 409);
+    }
+
+    $payment = DB::table('payments')->where('order_id', $order->id)->orderByDesc('id')->first();
+    if (!$payment || $payment->method !== 'bank_transfer') {
+        return response()->json(['success' => false, 'message' => 'Status transfer hanya berlaku untuk pesanan metode transfer.'], 422);
+    }
+
+    $existing = is_string($payment->provider_payload) && $payment->provider_payload !== ''
+        ? (json_decode($payment->provider_payload, true) ?: [])
+        : [];
+    if (!is_array($existing)) {
+        $existing = [];
+    }
+
+    $confirmed = (bool) $data['transfer_confirmed'];
+    $note = trim((string) ($data['transfer_proof_note'] ?? ''));
+    $existing['transfer_confirmed'] = $confirmed;
+    $existing['transfer_confirmed_at'] = $confirmed ? now()->toIso8601String() : null;
+    $existing['transfer_proof_note'] = $confirmed && $note !== '' ? $note : null;
+
+    DB::table('payments')->where('id', $payment->id)->update([
+        'provider_payload' => json_encode($existing, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+        'updated_at' => now(),
+    ]);
+
+    return response()->json([
+        'success' => true,
+        'message' => $confirmed
+            ? 'Status transfer ditandai selesai. Tunjukkan ke kasir untuk verifikasi.'
+            : 'Status transfer dikembalikan menjadi belum selesai.',
+        'data' => OrderReceipt::findByOrderNumber($orderNumber, $request->getSchemeAndHttpHost()),
+    ]);
+})->middleware('throttle:30,1');
 
 // Registrasi hanya bisa membuat akun pelanggan. Akun karyawan dibuat oleh admin.
 Route::post('/register', function (Request $request) use ($resolveAuthChannel) {
@@ -1088,13 +1198,13 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
     });
     Route::get('/orders', function (Request $request) use ($denyUnlessRole, $loadOrders) {
         if ($deny = $denyUnlessRole($request, ['customer'])) return $deny;
-        return response()->json(['success' => true, 'data' => $loadOrders((int) $request->user()->id)]);
+        return response()->json(['success' => true, 'data' => $loadOrders((int) $request->user()->id, false, $request->getSchemeAndHttpHost())]);
     });
 
     // Kasir/admin bisa melihat antrean, membuat pesanan pelanggan walk-in, dan mengonfirmasi pembayaran.
     Route::get('/cashier/orders', function (Request $request) use ($denyUnlessRole, $loadOrders) {
         if ($deny = $denyUnlessRole($request, ['cashier', 'waiter', 'barista', 'chef', 'admin'])) return $deny;
-        return response()->json(['success' => true, 'data' => $loadOrders(null, true)]);
+        return response()->json(['success' => true, 'data' => $loadOrders(null, true, $request->getSchemeAndHttpHost())]);
     });
     Route::post('/staff/orders', function (Request $request) use ($denyUnlessRole, $placeOrder) {
         if ($deny = $denyUnlessRole($request, ['cashier', 'waiter', 'admin'])) return $deny;

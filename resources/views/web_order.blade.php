@@ -23,6 +23,8 @@
       --green-soft: #E8F5E9;
       --orange: #E65100;
       --orange-soft: #FFF3E0;
+      --blue: #1565C0;
+      --blue-soft: #E3F2FD;
       --red: #C62828;
       --red-soft: #FFEBEE;
     }
@@ -157,11 +159,12 @@
       padding: 15px; margin-bottom: 12px;
     }
     .order-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-    .order-no { font-size: 15px; font-weight: 900; color: var(--brown); }
+    .order-no { font-size: 16px; font-weight: 900; color: var(--brown); }
     .status-pill {
       font-size: 10px; font-weight: 800; padding: 4px 9px; border-radius: 999px; white-space: nowrap;
     }
     .st-pending { background: var(--orange-soft); color: var(--orange); }
+    .st-blue { background: var(--blue-soft); color: var(--blue); }
     .st-paid { background: var(--green-soft); color: var(--green); }
     .st-cancel { background: var(--red-soft); color: var(--red); }
     .divider { height: 1px; background: var(--border); margin: 10px 0; }
@@ -170,6 +173,22 @@
       text-align: center; background: var(--card); border: 1px solid var(--border);
       border-radius: 18px; padding: 28px 18px; color: var(--muted); font-size: 13px;
     }
+    .proof-box {
+      margin-top: 10px; border-radius: 14px; padding: 12px; font-size: 12px; line-height: 1.5;
+      border: 1px solid var(--border); background: var(--paper);
+    }
+    .proof-box.warn { background: var(--orange-soft); border-color: rgba(230, 81, 0, 0.25); color: #7C2D00; }
+    .proof-box.info { background: var(--blue-soft); border-color: rgba(21, 101, 192, 0.25); color: #0D47A1; }
+    .proof-box.ok { background: var(--green-soft); border-color: rgba(46, 125, 50, 0.25); color: #1B5E20; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .sec-btn {
+      flex: 1; min-width: 130px; border: 1.5px solid var(--brown); background: #fff; color: var(--brown);
+      border-radius: 12px; padding: 10px 12px; font-size: 12px; font-weight: 800; cursor: pointer;
+      text-align: center; text-decoration: none; display: inline-block;
+    }
+    .sec-btn.fill { background: var(--brown); color: #fff; }
+    .sec-btn.green { background: var(--green); border-color: var(--green); color: #fff; }
+    .sec-btn.small { flex: 0 0 auto; min-width: auto; padding: 7px 10px; font-size: 11px; }
     /* Modals / Bottom Sheets */
     .overlay {
       position: fixed; inset: 0; z-index: 50; background: rgba(22, 14, 9, 0.58);
@@ -230,12 +249,12 @@
       <div>
         <div class="brand-title">Kopi A/I · Pesan Web</div>
         <div class="brand-sub">
-          <span>Browser Order (Chrome / Safari)</span>
+          <span>Pesan Langsung Tanpa Akun</span>
           <span class="table-tag" id="headerTableBadge" style="display:none;"></span>
         </div>
       </div>
-      <div class="top-actions" id="authHeaderActions">
-        <button type="button" class="pill-btn gold" id="openAuthBtn">Masuk Akun</button>
+      <div class="top-actions">
+        <button type="button" class="pill-btn gold" id="quickOrdersBtn">Bukti &amp; Struk</button>
       </div>
     </div>
   </header>
@@ -244,9 +263,9 @@
     <section class="app-banner">
       <div class="app-banner-icon">★</div>
       <div>
-        <h2>Pesan Praktis di Browser · Harga Normal Web</h2>
+        <h2>Pesan Praktis Tanpa Login · Harga Normal Web</h2>
         <p id="appPromoText">
-          Diskon menu dan <strong>Koin Reward</strong> (belanja min. Rp 100.000 dapat koin untuk tukar diskon atau minuman/makanan gratis) khusus tersedia di <strong>Aplikasi Kopi A/I</strong>.
+          Makan di tempat cukup masukkan <strong>nomor meja</strong>, takeaway cukup tulis <strong>nama Anda</strong>. Diskon menu &amp; Koin Reward khusus tersedia di <strong>Aplikasi Kopi A/I</strong>.
         </p>
       </div>
     </section>
@@ -258,7 +277,7 @@
 
     <nav class="tabs">
       <button type="button" class="tab-btn active" id="tabMenuBtn">Katalog Menu</button>
-      <button type="button" class="tab-btn" id="tabOrdersBtn">Pesanan Saya</button>
+      <button type="button" class="tab-btn" id="tabOrdersBtn">Pesanan &amp; Struk</button>
     </nav>
 
     <section id="menuSection">
@@ -322,14 +341,8 @@
         <button type="button" class="close-x" onclick="closeModal('checkoutOverlay')">&times;</button>
       </div>
 
-      <div id="checkoutAccountHint" class="web-price-note" style="display:none;"></div>
-
       <div id="cartItemsList"></div>
 
-      <div class="field">
-        <label for="coName">Nama Pelanggan</label>
-        <input id="coName" type="text" maxlength="120" placeholder="Nama Anda">
-      </div>
       <div class="field">
         <label>Jenis Pesanan</label>
         <div class="opt-group" id="serviceChips">
@@ -337,25 +350,36 @@
           <button type="button" class="chip" data-service="takeaway">Takeaway</button>
         </div>
       </div>
+
       <div class="field" id="coTableWrap">
-        <label for="coTable">Nomor Meja</label>
+        <label for="coTable">Nomor Meja <span style="color:var(--red);">*</span></label>
         <input id="coTable" type="text" maxlength="20" placeholder="Contoh: 4">
       </div>
+
+      <div class="field" id="coNameWrap" style="display:none;">
+        <label for="coName">Nama Pelanggan <span style="color:var(--red);">*</span></label>
+        <input id="coName" type="text" maxlength="120" placeholder="Masukkan nama Anda untuk panggilan takeaway">
+      </div>
+
       <div class="field">
         <label>Metode Pembayaran</label>
         <div class="opt-group" id="paymentChips">
           <button type="button" class="chip active" data-pay="cash">Bayar di Kasir</button>
           <button type="button" class="chip" data-pay="bank_transfer">Transfer</button>
         </div>
+        <div id="cashPayHint" style="font-size:12px;color:var(--muted);margin-top:7px;">
+          Pesanan langsung masuk antrean kasir. Tunjukkan <strong>Bukti Pesanan</strong> ke kasir saat membayar.
+        </div>
         <div id="transferDestWrap" style="display:none; margin-top:8px;"></div>
       </div>
+
       <div class="field">
         <label for="coNotes">Catatan Pesanan (Opsional)</label>
         <textarea id="coNotes" rows="2" maxlength="500" placeholder="Catatan tambahan untuk kasir/barista"></textarea>
       </div>
 
       <div class="web-price-note">
-        Pesanan lewat website memakai <strong>harga normal (tanpa diskon &amp; tanpa koin)</strong>. Untuk menikmati diskon menu dan Koin Reward, pesan lewat Aplikasi Kopi A/I.
+        Pesanan lewat website memakai <strong>harga normal (tanpa login, tanpa diskon &amp; tanpa koin)</strong>. Struk belanja resmi dapat dilihat dan diunduh setelah pembayaran dikonfirmasi kasir.
       </div>
 
       <div class="summary-box">
@@ -363,85 +387,35 @@
         <div class="summary-total" id="coTotalText">Rp 0</div>
       </div>
 
-      <button type="button" class="primary-btn" id="submitOrderBtn">Konfirmasi &amp; Buat Pesanan</button>
-    </div>
-  </div>
-
-  <!-- Auth Modal -->
-  <div class="overlay" id="authOverlay">
-    <div class="sheet">
-      <div class="sheet-head">
-        <h3 id="authModalTitle">Masuk Akun Customer</h3>
-        <button type="button" class="close-x" onclick="closeModal('authOverlay')">&times;</button>
-      </div>
-      <div class="tabs" style="margin-bottom:12px;">
-        <button type="button" class="tab-btn active" id="authLoginModeBtn">Masuk</button>
-        <button type="button" class="tab-btn" id="authRegModeBtn">Daftar Baru</button>
-      </div>
-      <form id="loginForm">
-        <div class="field">
-          <label for="loginIdentifier">Email atau Nomor HP</label>
-          <input id="loginIdentifier" type="text" required placeholder="email@contoh.com atau 08xxx">
-        </div>
-        <div class="field">
-          <label for="loginPassword">Password</label>
-          <input id="loginPassword" type="password" required placeholder="Masukkan password akun customer">
-        </div>
-        <button type="submit" class="primary-btn" id="loginSubmitBtn">Masuk &amp; Lanjut Pesan</button>
-      </form>
-      <form id="registerForm" style="display:none;">
-        <div class="field">
-          <label for="regName">Nama Lengkap</label>
-          <input id="regName" type="text" required placeholder="Nama Anda">
-        </div>
-        <div class="field">
-          <label for="regEmail">Email</label>
-          <input id="regEmail" type="email" placeholder="email@contoh.com">
-        </div>
-        <div class="field">
-          <label for="regPhone">Nomor HP</label>
-          <input id="regPhone" type="tel" placeholder="08xxxxxxxxxx">
-        </div>
-        <div class="field">
-          <label for="regPassword">Password (min. 8 karakter)</label>
-          <input id="regPassword" type="password" minlength="8" required placeholder="Minimal 8 karakter">
-        </div>
-        <div class="field">
-          <label for="regPasswordConf">Konfirmasi Password</label>
-          <input id="regPasswordConf" type="password" minlength="8" required placeholder="Ulangi password">
-        </div>
-        <button type="submit" class="primary-btn" id="regSubmitBtn">Daftar Akun Customer</button>
-      </form>
+      <button type="button" class="primary-btn" id="submitOrderBtn">Kirim ke Antrean Pesanan</button>
     </div>
   </div>
 
   <script>
     (function () {
       const INITIAL_TABLE = @json($initialTable);
-      const TOKEN_KEY = 'kopiai_web_token';
-      const USER_KEY = 'kopiai_web_user';
       const CART_KEY = 'kopiai_web_cart';
+      const GUEST_ORDERS_KEY = 'kopiai_web_guest_orders';
 
       const state = {
-        token: localStorage.getItem(TOKEN_KEY) || '',
-        user: safeParse(localStorage.getItem(USER_KEY), null),
         categories: [],
         menus: [],
         destinations: [],
+        guestRefs: safeParse(localStorage.getItem(GUEST_ORDERS_KEY), []),
         orders: [],
         selectedCategory: 'Semua',
         search: '',
         activeTab: 'menu',
         cart: safeParse(localStorage.getItem(CART_KEY), []),
-        serviceType: INITIAL_TABLE ? 'dine_in' : 'takeaway',
+        serviceType: 'dine_in',
         tableNumber: INITIAL_TABLE || '',
+        customerName: '',
         paymentMethod: 'cash',
         transferDestId: null,
         optionMenu: null,
         optionTemp: 'hot',
         optionCup: 'regular',
         optionQty: 1,
-        pendingCheckoutAfterLogin: false,
         pollTimer: null,
       };
 
@@ -462,14 +436,14 @@
       function saveCart() {
         localStorage.setItem(CART_KEY, JSON.stringify(state.cart));
       }
-      function saveAuth(token, user) {
-        state.token = token || '';
-        state.user = user || null;
-        if (state.token) localStorage.setItem(TOKEN_KEY, state.token);
-        else localStorage.removeItem(TOKEN_KEY);
-        if (state.user) localStorage.setItem(USER_KEY, JSON.stringify(state.user));
-        else localStorage.removeItem(USER_KEY);
-        renderAuthHeader();
+      function saveGuestRefs() {
+        localStorage.setItem(GUEST_ORDERS_KEY, JSON.stringify(state.guestRefs.slice(0, 20)));
+        updateOrdersBadge();
+      }
+      function updateOrdersBadge() {
+        const count = state.guestRefs.length;
+        document.getElementById('tabOrdersBtn').textContent = count ? `Pesanan & Struk (${count})` : 'Pesanan & Struk';
+        document.getElementById('quickOrdersBtn').textContent = count ? `Struk (${count})` : 'Bukti & Struk';
       }
 
       window.hideAlert = function () {
@@ -496,9 +470,6 @@
         if (opts && opts.body && !headers['Content-Type']) {
           headers['Content-Type'] = 'application/json';
         }
-        if (state.token) {
-          headers['Authorization'] = 'Bearer ' + state.token;
-        }
         const res = await fetch('/api' + path, Object.assign({}, opts, { headers }));
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
@@ -512,29 +483,6 @@
           throw err;
         }
         return data;
-      }
-
-      function renderAuthHeader() {
-        const wrap = document.getElementById('authHeaderActions');
-        if (state.token && state.user) {
-          wrap.innerHTML =
-            `<span class="pill-btn" style="cursor:default;">${esc(state.user.name)}</span>` +
-            `<button type="button" class="pill-btn" id="logoutBtn">Keluar</button>`;
-          document.getElementById('logoutBtn').addEventListener('click', doLogout);
-          const coName = document.getElementById('coName');
-          if (!coName.value.trim()) coName.value = state.user.name || '';
-        } else {
-          wrap.innerHTML = `<button type="button" class="pill-btn gold" id="openAuthBtn">Masuk Akun</button>`;
-          document.getElementById('openAuthBtn').addEventListener('click', () => openModal('authOverlay'));
-        }
-      }
-
-      async function doLogout() {
-        try { await api('/logout', { method: 'POST' }); } catch (_) {}
-        saveAuth('', null);
-        state.orders = [];
-        renderOrders();
-        showAlert('Anda telah keluar dari akun.', false);
       }
 
       function renderCategories() {
@@ -656,34 +604,27 @@
       }
 
       function renderCheckout() {
-        const hint = document.getElementById('checkoutAccountHint');
-        if (!state.token || !state.user) {
-          hint.style.display = 'block';
-          hint.textContent = 'Anda belum masuk. Saat menekan Konfirmasi Pesanan, Anda akan diminta masuk menggunakan akun customer Kopi A/I.';
-        } else if (state.user.role !== 'customer') {
-          hint.style.display = 'block';
-          hint.textContent = 'Akun yang aktif berstatus ' + state.user.role + '. Silakan keluar dan masuk menggunakan akun customer untuk memesan.';
-        } else {
-          hint.style.display = 'none';
-          const coName = document.getElementById('coName');
-          if (!coName.value.trim()) coName.value = state.user.name || '';
-        }
-
         document.querySelectorAll('#serviceChips .chip').forEach((c) => {
           c.classList.toggle('active', c.dataset.service === state.serviceType);
         });
-        document.getElementById('coTableWrap').style.display = state.serviceType === 'dine_in' ? 'block' : 'none';
+        const isDineIn = state.serviceType === 'dine_in';
+        document.getElementById('coTableWrap').style.display = isDineIn ? 'block' : 'none';
+        document.getElementById('coNameWrap').style.display = isDineIn ? 'none' : 'block';
         document.getElementById('coTable').value = state.tableNumber;
+        document.getElementById('coName').value = state.customerName;
 
         document.querySelectorAll('#paymentChips .chip').forEach((c) => {
           c.classList.toggle('active', c.dataset.pay === state.paymentMethod);
         });
+        document.getElementById('cashPayHint').style.display = state.paymentMethod === 'cash' ? 'block' : 'none';
+
         const destWrap = document.getElementById('transferDestWrap');
         if (state.paymentMethod === 'bank_transfer') {
           destWrap.style.display = 'block';
           if (!state.destinations.length) {
             destWrap.innerHTML = `<div style="font-size:12px;color:var(--muted);">Belum ada tujuan transfer aktif.</div>`;
           } else {
+            if (!state.transferDestId) state.transferDestId = Number(state.destinations[0].id);
             destWrap.innerHTML = state.destinations.map((d) => {
               const active = Number(state.transferDestId) === Number(d.id) ? ' active' : '';
               return `
@@ -756,42 +697,111 @@
 
       function renderOrders() {
         const container = document.getElementById('ordersContainer');
-        if (!state.token || !state.user) {
+        if (!state.orders.length) {
           container.innerHTML = `
             <div class="empty-state">
-              <p style="margin-bottom:12px;">Masuk menggunakan akun customer Anda untuk melihat status dan riwayat pesanan.</p>
-              <button type="button" class="primary-btn" style="max-width:240px;" id="ordersLoginBtn">Masuk Akun Customer</button>
+              <p style="margin-bottom:12px;">Belum ada pesanan di perangkat ini. Pilih menu lalu checkout tanpa perlu login.</p>
+              <button type="button" class="primary-btn" style="max-width:220px;" id="goMenuBtn">Lihat Katalog Menu</button>
             </div>`;
-          document.getElementById('ordersLoginBtn').addEventListener('click', () => openModal('authOverlay'));
+          document.getElementById('goMenuBtn').addEventListener('click', () => setTab('menu'));
           return;
         }
-        if (state.user.role !== 'customer') {
-          container.innerHTML = `<div class="empty-state">Akun Anda berperan sebagai <strong>${esc(state.user.role)}</strong>. Halaman ini khusus akun customer.</div>`;
-          return;
-        }
-        if (!state.orders.length) {
-          container.innerHTML = `<div class="empty-state">Belum ada pesanan. Pilih menu favorit Anda terlebih dahulu.</div>`;
-          return;
-        }
+
         container.innerHTML = state.orders.map((o) => {
-          const isCancel = o.order_status === 'cancelled' || o.payment_status === 'failed';
+          const isCancel = o.order_status === 'cancelled' || o.payment_status === 'failed' || o.payment_status === 'cancelled';
           const isDone = o.order_status === 'completed';
           const isPaid = o.payment_status === 'paid';
-          const pillClass = isCancel ? 'st-cancel' : (isDone || isPaid ? 'st-paid' : 'st-pending');
-          const pillText = isCancel ? 'DIBATALKAN' : (isDone ? 'SELESAI · SIAP' : (isPaid ? 'DIPROSES BARISTA' : 'MENUNGGU BAYAR'));
-          const channelBadge = o.order_channel === 'web' ? '🌐 Web' : '📱 Aplikasi';
+          const isTransfer = o.payment_method === 'bank_transfer';
+          const transferDone = !!o.transfer_confirmed;
+
+          let pillClass = 'st-pending';
+          let pillText = 'MENUNGGU BAYAR DI KASIR';
+          if (isCancel) { pillClass = 'st-cancel'; pillText = 'DIBATALKAN'; }
+          else if (isDone) { pillClass = 'st-paid'; pillText = 'SELESAI · LUNAS'; }
+          else if (isPaid) { pillClass = 'st-paid'; pillText = 'LUNAS · DIPROSES'; }
+          else if (isTransfer && transferDone) { pillClass = 'st-blue'; pillText = 'SUDAH TRANSFER · VERIFIKASI'; }
+          else if (isTransfer) { pillClass = 'st-pending'; pillText = 'BELUM TRANSFER'; }
+
           const lines = (o.items || []).map((it) => {
-            const freeTag = Number(it.is_free_reward) ? ' (GRATIS KOIN)' : '';
             const temp = it.temperature ? ` (${it.temperature === 'hot' ? 'panas' : 'dingin'})` : '';
-            return `<div class="line-row"><span>${esc(it.item_name_snapshot)}${temp} &times;${it.quantity}${freeTag}</span><strong>${rupiah(it.line_total)}</strong></div>`;
+            const cup = it.cup_type === 'premium' ? ' · Cup Premium' : '';
+            return `<div class="line-row"><span>${esc(it.item_name_snapshot)}${temp}${cup} &times;${it.quantity}</span><strong>${rupiah(it.line_total)}</strong></div>`;
           }).join('');
+
+          const serviceInfo = o.service_type === 'dine_in'
+            ? ('Makan di Tempat' + (o.table_number ? ' · Meja ' + esc(o.table_number) : ''))
+            : ('Takeaway · ' + esc(o.customer_name || 'Pelanggan'));
+
+          const receiptUrl = o.receipt_url || (`/struk/${encodeURIComponent(o.order_number)}?token=${encodeURIComponent(o.receipt_token || '')}`);
+          const downloadUrl = receiptUrl + '&download=1';
+
+          let statusSection = '';
+          if (isPaid) {
+            statusSection = `
+              <div class="proof-box ok">
+                <strong>✓ Pembayaran Terpenuhi (LUNAS)</strong><br>
+                ${isDone ? 'Pesanan sudah selesai dan siap disajikan.' : 'Pesanan sudah masuk dapur/barista dan sedang diproses.'}
+                Struk belanja resmi sudah tersedia di bawah ini.
+                <div class="btn-row">
+                  <a class="sec-btn fill" href="${esc(receiptUrl)}" target="_blank" rel="noopener">Lihat &amp; Cetak Struk</a>
+                  <a class="sec-btn green" href="${esc(downloadUrl)}" target="_blank" rel="noopener">Unduh Struk (PNG)</a>
+                </div>
+              </div>`;
+          } else if (!isCancel && !isTransfer) {
+            statusSection = `
+              <div class="proof-box warn">
+                <strong>Bukti Pesanan — Bayar di Kasir</strong><br>
+                Tunjukkan nomor pesanan <strong>${esc(o.order_number)}</strong> (${serviceInfo}) ke kasir untuk pembayaran tunai <strong>${rupiah(o.total_amount)}</strong>.
+                Setelah dibayar, struk belanja resmi bisa langsung dilihat &amp; diunduh di sini.
+                <div class="btn-row">
+                  <a class="sec-btn" href="${esc(receiptUrl)}" target="_blank" rel="noopener">Buka Bukti Pesanan</a>
+                </div>
+              </div>`;
+          } else if (!isCancel && isTransfer) {
+            const dest = o.transfer_destination;
+            const destHtml = dest
+              ? `<div style="margin:6px 0;padding:8px 10px;background:#fff;border-radius:10px;border:1px solid var(--border);color:var(--ink);">
+                   <div style="font-weight:800;">${esc((dest.provider || '').toUpperCase().replace('_', ' '))} · a.n. ${esc(dest.account_name)}</div>
+                   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px;">
+                     <strong style="font-size:14px;color:var(--brown);">${esc(dest.account_number)}</strong>
+                     <button type="button" class="sec-btn small copy-acc-btn" data-acc="${esc(dest.account_number)}">Salin</button>
+                   </div>
+                 </div>`
+              : '';
+            if (transferDone) {
+              statusSection = `
+                <div class="proof-box info">
+                  <strong>Status Transfer: Sudah Selesai Transfer</strong><br>
+                  Menunggu kasir memverifikasi mutasi pembayaran. Tunjukkan bukti transfer &amp; kode <strong>${esc(o.order_number)}</strong> ke kasir.
+                  ${o.transfer_proof_note ? `<div style="margin-top:4px;">Catatan transfer: <strong>${esc(o.transfer_proof_note)}</strong></div>` : ''}
+                  ${destHtml}
+                  <div class="btn-row">
+                    <a class="sec-btn fill" href="${esc(receiptUrl)}" target="_blank" rel="noopener">Lihat Bukti Pesanan</a>
+                    <button type="button" class="sec-btn transfer-toggle-btn" data-order="${esc(o.order_number)}" data-token="${esc(o.receipt_token || '')}" data-done="0">Belum Transfer</button>
+                  </div>
+                </div>`;
+            } else {
+              statusSection = `
+                <div class="proof-box warn">
+                  <strong>Status Transfer: Belum Selesai Transfer</strong><br>
+                  Transfer sebesar <strong>${rupiah(o.total_amount)}</strong> ke tujuan di bawah ini, lalu tekan tombol konfirmasi agar kasir tahu transfer Anda sudah masuk.
+                  ${destHtml}
+                  <input type="text" class="transfer-note-input" id="note-${esc(o.order_number)}" maxlength="200" placeholder="Nama pengirim / referensi transfer (opsional)" style="width:100%;margin-top:6px;padding:9px 10px;border-radius:10px;border:1px solid var(--border);font-size:12px;">
+                  <div class="btn-row">
+                    <button type="button" class="sec-btn fill transfer-toggle-btn" data-order="${esc(o.order_number)}" data-token="${esc(o.receipt_token || '')}" data-done="1">✓ Tandai Sudah Transfer</button>
+                    <a class="sec-btn" href="${esc(receiptUrl)}" target="_blank" rel="noopener">Bukti Pesanan</a>
+                  </div>
+                </div>`;
+            }
+          }
+
           return `
             <article class="card">
               <div class="order-head">
                 <div>
                   <div class="order-no">${esc(o.order_number)}</div>
                   <div style="font-size:12px;color:var(--muted);margin-top:2px;">
-                    ${channelBadge} · ${o.service_type === 'dine_in' ? 'Makan di tempat' + (o.table_number ? ' · Meja ' + esc(o.table_number) : '') : 'Takeaway'}
+                    ${serviceInfo} · ${isTransfer ? 'Transfer' : 'Bayar di Kasir'}
                   </div>
                 </div>
                 <span class="status-pill ${pillClass}">${pillText}</span>
@@ -803,9 +813,43 @@
                 <span style="color:var(--muted);font-size:12px;">Total Pembayaran</span>
                 <strong style="font-size:18px;color:var(--brown);">${rupiah(o.total_amount)}</strong>
               </div>
+              ${statusSection}
             </article>
           `;
         }).join('');
+
+        container.querySelectorAll('.copy-acc-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (navigator.clipboard) navigator.clipboard.writeText(btn.dataset.acc || '').catch(() => {});
+            showAlert('Nomor rekening berhasil disalin: ' + (btn.dataset.acc || ''), false);
+          });
+        });
+
+        container.querySelectorAll('.transfer-toggle-btn').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const orderNo = btn.dataset.order;
+            const token = btn.dataset.token;
+            const confirmed = btn.dataset.done === '1';
+            const noteInput = document.getElementById('note-' + orderNo);
+            const note = noteInput ? noteInput.value.trim() : '';
+            btn.disabled = true;
+            try {
+              const res = await api('/web/orders/' + encodeURIComponent(orderNo) + '/transfer-confirm', {
+                method: 'POST',
+                body: JSON.stringify({
+                  token: token,
+                  transfer_confirmed: confirmed,
+                  transfer_proof_note: note || null,
+                }),
+              });
+              showAlert(res.message || 'Status transfer diperbarui.', false);
+              await loadOrders();
+            } catch (err) {
+              showAlert(err.message || 'Gagal memperbarui status transfer.', true);
+              btn.disabled = false;
+            }
+          });
+        });
       }
 
       async function loadCatalog() {
@@ -818,10 +862,6 @@
           state.categories = catRes.data || [];
           state.menus = menuRes.data || [];
           state.destinations = destRes.data || [];
-          if (menuRes.has_app_discounts) {
-            document.getElementById('appPromoText').innerHTML =
-              'Saat ini ada <strong>promo diskon menu aktif khusus Aplikasi Kopi A/I</strong>! Website memakai harga normal. Install Aplikasi untuk nikmati diskon &amp; Koin Reward (belanja min. Rp 100.000).';
-          }
           renderCategories();
           renderMenus();
         } catch (err) {
@@ -830,30 +870,23 @@
       }
 
       async function loadOrders() {
-        if (!state.token || !state.user || state.user.role !== 'customer') {
+        if (!state.guestRefs.length) {
+          state.orders = [];
           renderOrders();
           return;
         }
-        try {
-          const res = await api('/orders');
-          state.orders = res.data || [];
-          renderOrders();
-        } catch (err) {
-          if (err.status === 401) {
-            saveAuth('', null);
-            renderOrders();
-          }
-        }
-      }
-
-      async function verifySession() {
-        if (!state.token) return;
-        try {
-          const res = await api('/user');
-          if (res.user) saveAuth(state.token, res.user);
-        } catch (_) {
-          saveAuth('', null);
-        }
+        const results = await Promise.all(
+          state.guestRefs.map(async (ref) => {
+            try {
+              const res = await api('/web/orders/' + encodeURIComponent(ref.order_number) + '?token=' + encodeURIComponent(ref.token));
+              return res.data || null;
+            } catch (_) {
+              return null;
+            }
+          })
+        );
+        state.orders = results.filter(Boolean);
+        renderOrders();
       }
 
       function setTab(tab) {
@@ -866,7 +899,7 @@
         if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
         if (tab === 'orders') {
           loadOrders();
-          state.pollTimer = setInterval(loadOrders, 8000);
+          state.pollTimer = setInterval(loadOrders, 6000);
         }
       }
 
@@ -879,6 +912,7 @@
 
       document.getElementById('tabMenuBtn').addEventListener('click', () => setTab('menu'));
       document.getElementById('tabOrdersBtn').addEventListener('click', () => setTab('orders'));
+      document.getElementById('quickOrdersBtn').addEventListener('click', () => setTab('orders'));
       document.getElementById('searchInput').addEventListener('input', (e) => {
         state.search = e.target.value;
         renderMenus();
@@ -942,6 +976,9 @@
       document.getElementById('coTable').addEventListener('input', (e) => {
         state.tableNumber = e.target.value;
       });
+      document.getElementById('coName').addEventListener('input', (e) => {
+        state.customerName = e.target.value;
+      });
       document.querySelectorAll('#paymentChips .chip').forEach((c) => {
         c.addEventListener('click', () => {
           state.paymentMethod = c.dataset.pay;
@@ -951,36 +988,31 @@
 
       document.getElementById('submitOrderBtn').addEventListener('click', async () => {
         if (!state.cart.length) return;
-        if (!state.token || !state.user) {
-          state.pendingCheckoutAfterLogin = true;
-          closeModal('checkoutOverlay');
-          openModal('authOverlay');
-          showAlert('Masuk menggunakan akun customer Anda terlebih dahulu. Keranjang tetap tersimpan.', false);
+        const isDineIn = state.serviceType === 'dine_in';
+        const tableNumber = state.tableNumber.trim();
+        const customerName = state.customerName.trim();
+
+        if (isDineIn && !tableNumber) {
+          showAlert('Masukkan nomor meja untuk pesanan makan di tempat.', true);
           return;
         }
-        if (state.user.role !== 'customer') {
-          showAlert('Pesanan web hanya dapat dibuat dengan akun customer.', true);
-          return;
-        }
-        const customerName = document.getElementById('coName').value.trim();
-        if (!customerName) {
-          showAlert('Isi nama pelanggan terlebih dahulu.', true);
+        if (!isDineIn && !customerName) {
+          showAlert('Masukkan nama pelanggan untuk pesanan takeaway.', true);
           return;
         }
         if (state.paymentMethod === 'bank_transfer' && !state.transferDestId) {
           showAlert('Pilih tujuan transfer yang tersedia.', true);
           return;
         }
+
         const btn = document.getElementById('submitOrderBtn');
         btn.disabled = true;
-        btn.textContent = 'Mengirim Pesanan...';
+        btn.textContent = 'Mengirim ke Antrean...';
         try {
           const payload = {
-            order_channel: 'web',
-            customer_name: customerName,
-            customer_phone: state.user.phone || null,
             service_type: state.serviceType,
-            table_number: state.serviceType === 'dine_in' ? (state.tableNumber.trim() || null) : null,
+            table_number: isDineIn ? tableNumber : null,
+            customer_name: isDineIn ? null : customerName,
             notes: document.getElementById('coNotes').value.trim() || null,
             payment_method: state.paymentMethod,
             transfer_destination_id: state.paymentMethod === 'bank_transfer' ? state.transferDestId : null,
@@ -988,107 +1020,35 @@
               menu_item_id: l.menu_item_id,
               quantity: l.quantity,
               temperature: l.is_drink ? l.temperature : null,
-              cup_type: (state.serviceType === 'takeaway' && l.is_drink) ? (l.cup_type || 'regular') : null,
+              cup_type: (!isDineIn && l.is_drink) ? (l.cup_type || 'regular') : null,
               item_notes: l.item_notes || null,
             })),
           };
-          const res = await api('/orders', { method: 'POST', body: JSON.stringify(payload) });
+          const res = await api('/web/orders', { method: 'POST', body: JSON.stringify(payload) });
+          if (res.data && res.data.order_number && res.data.receipt_token) {
+            state.guestRefs = [
+              { order_number: res.data.order_number, token: res.data.receipt_token },
+              ...state.guestRefs.filter((x) => x.order_number !== res.data.order_number),
+            ];
+            saveGuestRefs();
+          }
           state.cart = [];
           saveCart();
           document.getElementById('coNotes').value = '';
           closeModal('checkoutOverlay');
           setTab('orders');
-          showAlert(`Pesanan ${res.data.order_number} berhasil dibuat (Harga Normal Web). Silakan selesaikan pembayaran di kasir.`, false);
+          showAlert(res.message || `Pesanan ${res.data.order_number} berhasil masuk ke antrean.`, false);
         } catch (err) {
           showAlert(err.message || 'Gagal membuat pesanan.', true);
         } finally {
           btn.disabled = !state.cart.length;
-          btn.textContent = 'Konfirmasi & Buat Pesanan';
-        }
-      });
-
-      // Auth modal switching & submit
-      function setAuthMode(mode) {
-        const isLogin = mode === 'login';
-        document.getElementById('authLoginModeBtn').classList.toggle('active', isLogin);
-        document.getElementById('authRegModeBtn').classList.toggle('active', !isLogin);
-        document.getElementById('loginForm').style.display = isLogin ? 'block' : 'none';
-        document.getElementById('registerForm').style.display = isLogin ? 'none' : 'block';
-        document.getElementById('authModalTitle').textContent = isLogin ? 'Masuk Akun Customer' : 'Daftar Akun Customer';
-      }
-      document.getElementById('authLoginModeBtn').addEventListener('click', () => setAuthMode('login'));
-      document.getElementById('authRegModeBtn').addEventListener('click', () => setAuthMode('register'));
-
-      document.getElementById('loginForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const btn = document.getElementById('loginSubmitBtn');
-        btn.disabled = true;
-        try {
-          const res = await api('/login', {
-            method: 'POST',
-            body: JSON.stringify({
-              identifier: document.getElementById('loginIdentifier').value.trim(),
-              password: document.getElementById('loginPassword').value,
-              channel: 'web',
-            }),
-          });
-          saveAuth(res.token, res.user);
-          closeModal('authOverlay');
-          document.getElementById('loginPassword').value = '';
-          if (res.user && res.user.role !== 'customer') {
-            showAlert('Akun ini berstatus ' + res.user.role + '. Gunakan akun customer untuk memesan dari website.', true);
-          } else {
-            showAlert('Selamat datang, ' + (res.user ? res.user.name : 'Pelanggan') + '!', false);
-            if (state.pendingCheckoutAfterLogin && state.cart.length) {
-              state.pendingCheckoutAfterLogin = false;
-              renderCheckout();
-              openModal('checkoutOverlay');
-            } else if (state.activeTab === 'orders') {
-              loadOrders();
-            }
-          }
-        } catch (err) {
-          showAlert(err.message || 'Login gagal.', true);
-        } finally {
-          btn.disabled = false;
-        }
-      });
-
-      document.getElementById('registerForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const btn = document.getElementById('regSubmitBtn');
-        btn.disabled = true;
-        try {
-          const res = await api('/register', {
-            method: 'POST',
-            body: JSON.stringify({
-              name: document.getElementById('regName').value.trim(),
-              email: document.getElementById('regEmail').value.trim() || null,
-              phone: document.getElementById('regPhone').value.trim() || null,
-              password: document.getElementById('regPassword').value,
-              password_confirmation: document.getElementById('regPasswordConf').value,
-              channel: 'web',
-            }),
-          });
-          saveAuth(res.token, res.user);
-          closeModal('authOverlay');
-          showAlert('Akun customer berhasil dibuat. Selamat memesan!', false);
-          if (state.pendingCheckoutAfterLogin && state.cart.length) {
-            state.pendingCheckoutAfterLogin = false;
-            renderCheckout();
-            openModal('checkoutOverlay');
-          }
-        } catch (err) {
-          showAlert(err.message || 'Registrasi gagal.', true);
-        } finally {
-          btn.disabled = false;
+          btn.textContent = 'Kirim ke Antrean Pesanan';
         }
       });
 
       // Init
-      renderAuthHeader();
+      updateOrdersBadge();
       renderCartBar();
-      verifySession().then(() => { if (state.activeTab === 'orders') loadOrders(); });
       loadCatalog();
     })();
   </script>

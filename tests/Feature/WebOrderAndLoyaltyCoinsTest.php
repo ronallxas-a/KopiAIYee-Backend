@@ -131,6 +131,90 @@ class WebOrderAndLoyaltyCoinsTest extends TestCase
         self::assertSame(1, DB::table('personal_access_tokens')->where('tokenable_id', $admin->id)->count());
     }
 
+    public function test_guest_web_order_dine_in_takeaway_transfer_status_and_receipt(): void
+    {
+        $cashier = $this->user('cashier', 'guest-cashier@example.test');
+        $ingredientId = $this->ingredient(stock: 100);
+        $menuId = $this->menuItem(name: 'Es Kopi Susu', price: 22000, discountPercent: 15, ingredientId: $ingredientId);
+        $destId = (int) DB::table('transfer_destinations')->insertGetId([
+            'provider' => 'dana',
+            'account_name' => 'Kopi AI Yee',
+            'account_number' => '081234567890',
+            'is_active' => 1,
+        ]);
+
+        // Dine-in guest requires table_number, not login or customer_name.
+        $this->postJson('/api/web/orders', [
+            'service_type' => 'dine_in',
+            'payment_method' => 'cash',
+            'items' => [['menu_item_id' => $menuId, 'quantity' => 1, 'temperature' => 'cold']],
+        ])->assertUnprocessable()->assertJsonValidationErrors('table_number');
+
+        $dineIn = $this->postJson('/api/web/orders', [
+            'service_type' => 'dine_in',
+            'table_number' => '7',
+            'payment_method' => 'cash',
+            'items' => [['menu_item_id' => $menuId, 'quantity' => 1, 'temperature' => 'cold']],
+        ])->assertCreated();
+
+        $dineInNo = (string) $dineIn->json('data.order_number');
+        $dineInToken = (string) $dineIn->json('data.receipt_token');
+        self::assertSame('web', $dineIn->json('data.order_channel'));
+        self::assertEqualsWithDelta(22000, (float) $dineIn->json('data.total_amount'), 0.01);
+
+        // Signed token is required to view proof/receipt.
+        $this->getJson('/api/web/orders/' . $dineInNo)->assertForbidden();
+        $this->get('/struk/' . $dineInNo)->assertForbidden();
+        $this->getJson('/api/web/orders/' . $dineInNo . '?token=' . $dineInToken)
+            ->assertOk()
+            ->assertJsonPath('data.customer_name', 'Meja 7')
+            ->assertJsonPath('data.table_number', '7');
+        $this->get('/struk/' . $dineInNo . '?token=' . $dineInToken)
+            ->assertOk()
+            ->assertSee('BUKTI PESANAN · BAYAR DI KASIR');
+
+        // Takeaway guest requires customer_name, supports transfer status toggle & downloadable receipt once paid.
+        $this->postJson('/api/web/orders', [
+            'service_type' => 'takeaway',
+            'payment_method' => 'bank_transfer',
+            'transfer_destination_id' => $destId,
+            'items' => [['menu_item_id' => $menuId, 'quantity' => 1, 'temperature' => 'cold', 'cup_type' => 'regular']],
+        ])->assertUnprocessable()->assertJsonValidationErrors('customer_name');
+
+        $takeaway = $this->postJson('/api/web/orders', [
+            'service_type' => 'takeaway',
+            'customer_name' => 'Budi',
+            'payment_method' => 'bank_transfer',
+            'transfer_destination_id' => $destId,
+            'items' => [['menu_item_id' => $menuId, 'quantity' => 1, 'temperature' => 'cold', 'cup_type' => 'regular']],
+        ])->assertCreated();
+
+        $takeawayNo = (string) $takeaway->json('data.order_number');
+        $takeawayToken = (string) $takeaway->json('data.receipt_token');
+
+        // Customer marks transfer finished -> visible in cashier queue.
+        $this->postJson('/api/web/orders/' . $takeawayNo . '/transfer-confirm', [
+            'token' => $takeawayToken,
+            'transfer_confirmed' => true,
+            'transfer_proof_note' => 'DANA a.n. Budi',
+        ])->assertOk()->assertJsonPath('data.transfer_confirmed', true);
+
+        Sanctum::actingAs($cashier);
+        $queue = $this->getJson('/api/cashier/orders')->assertOk();
+        $queuedTakeaway = collect($queue->json('data'))->firstWhere('order_number', $takeawayNo);
+        self::assertNotNull($queuedTakeaway);
+        self::assertTrue($queuedTakeaway['transfer_confirmed']);
+        self::assertSame('DANA a.n. Budi', $queuedTakeaway['transfer_proof_note']);
+        self::assertStringContainsString('/struk/' . $takeawayNo, $queuedTakeaway['receipt_url']);
+
+        // Cashier confirms payment -> receipt unlocks official paid status and PNG download.
+        $this->postJson('/api/cashier/orders/' . $takeawayNo . '/paid')->assertOk();
+        $this->get('/struk/' . $takeawayNo . '?token=' . $takeawayToken)
+            ->assertOk()
+            ->assertSee('STRUK BELANJA · LUNAS')
+            ->assertSee('Unduh Struk (PNG)');
+    }
+
     public function test_web_login_token_enforces_no_discount_no_coin_redeem_and_no_coin_earn(): void
     {
         $customer = $this->user('customer', 'webcust@example.test', coinBalance: 30);

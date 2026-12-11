@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\OrderReceipt;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -20,3 +21,17 @@ Route::get('/qr', function (Request $request) {
         'defaultBaseUrl' => rtrim($request->getSchemeAndHttpHost(), '/'),
     ]);
 })->name('web.qr');
+
+Route::get('/struk/{orderNumber}', function (Request $request, string $orderNumber) {
+    $order = OrderReceipt::findByOrderNumber($orderNumber, $request->getSchemeAndHttpHost());
+    abort_unless($order !== null, 404);
+    abort_unless(
+        OrderReceipt::hasValidToken((int) $order->id, (string) $order->order_number, (string) $request->query('token', '')),
+        403
+    );
+
+    return view('receipt', [
+        'order' => $order,
+        'autoPrint' => $request->boolean('print'),
+    ]);
+})->name('web.receipt');

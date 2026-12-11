@@ -147,7 +147,7 @@
     <article class="tent-card">
       <span class="tent-badge">SCAN &amp; PESAN · KOPI A/I</span>
       <h2 class="tent-title">Pesan Cepat dari Meja</h2>
-      <p class="tent-sub">Arahkan kamera HP ke QR Code ini untuk membuka menu di Chrome / Safari dan login dengan akun customer Anda.</p>
+      <p class="tent-sub">Arahkan kamera HP ke QR Code ini untuk membuka menu di Chrome / Safari dan pesan langsung tanpa login — cukup masukkan nomor meja atau nama.</p>
       <div class="table-pill" id="tableBadge" style="display:none;"></div>
       <div class="qr-box" id="qrBox">Memuat QR...</div>
       <div class="url-text" id="urlPreview"></div>

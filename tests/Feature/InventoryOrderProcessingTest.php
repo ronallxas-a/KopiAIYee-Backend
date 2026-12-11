@@ -743,6 +743,7 @@ class InventoryOrderProcessingTest extends TestCase
             $table->string('method')->nullable();
             $table->string('status');
             $table->timestamp('paid_at')->nullable();
+            $table->text('provider_payload')->nullable();
             $table->timestamp('updated_at')->nullable();
         });
         Schema::create('ingredient_stock_movements', function (Blueprint $table) {
