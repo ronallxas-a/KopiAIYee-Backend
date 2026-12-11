@@ -45,6 +45,19 @@ foreach (array_unique($dirs) as $dir) {
     }
 }
 
+$mysqlSslCa = $envOrDefault('MYSQL_ATTR_SSL_CA', '');
+if ($mysqlSslCa !== '') {
+    if (str_contains($mysqlSslCa, 'BEGIN CERTIFICATE')) {
+        $caFile = '/tmp/mysql-ca.pem';
+        file_put_contents($caFile, str_replace('\n', "\n", $mysqlSslCa));
+        $mysqlSslCa = $caFile;
+    } elseif (! str_starts_with($mysqlSslCa, '/') && is_file($candidate = __DIR__.'/../'.ltrim($mysqlSslCa, '/\\'))) {
+        $mysqlSslCa = realpath($candidate) ?: $candidate;
+    }
+    $_ENV['MYSQL_ATTR_SSL_CA'] = $_SERVER['MYSQL_ATTR_SSL_CA'] = $mysqlSslCa;
+    putenv("MYSQL_ATTR_SSL_CA={$mysqlSslCa}");
+}
+
 // vercel-php uses api/index.php as PHP's built-in server router, which sets SCRIPT_NAME=/api/index.php
 // and causes Symfony/Laravel to strip the /api prefix from every /api/* route.
 $_SERVER['SCRIPT_NAME'] = '/index.php';
