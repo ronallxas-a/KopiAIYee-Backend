@@ -56,4 +56,12 @@ if (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') {
     $_SERVER['SERVER_PORT'] = '443';
 }
 
-require __DIR__.'/../public/index.php';
+define('LARAVEL_START', microtime(true));
+
+require __DIR__.'/../vendor/autoload.php';
+
+/** @var \Illuminate\Foundation\Application $app */
+$app = require_once __DIR__.'/../bootstrap/app.php';
+$app->useStoragePath($storagePath);
+
+$app->handleRequest(\Illuminate\Http\Request::capture());
