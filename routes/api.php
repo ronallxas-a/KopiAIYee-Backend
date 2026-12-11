@@ -4,8 +4,10 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 
@@ -58,8 +60,37 @@ $decodeMenuImageUrls = function ($raw, ?string $fallback = null): array {
     return array_values(array_slice($urls, 0, 5));
 };
 
-$deleteUnreferencedMenuImage = function (?string $url) use ($decodeMenuImageUrls): bool {
+$isVercelBlobUrl = static function (?string $url): bool {
     if (blank($url)) return false;
+    $host = parse_url($url, PHP_URL_HOST);
+    return is_string($host) && str_ends_with($host, '.public.blob.vercel-storage.com');
+};
+
+$deleteVercelBlobUrl = static function (string $url): bool {
+    $token = (string) config('services.vercel_blob.token', '');
+    if ($token === '') return false;
+    try {
+        return Http::withToken($token)
+            ->withHeaders(['x-api-version' => '7'])
+            ->timeout(10)
+            ->post('https://blob.vercel-storage.com/delete', ['urls' => [$url]])
+            ->successful();
+    } catch (Throwable) {
+        return false;
+    }
+};
+
+$deleteUnreferencedMenuImage = function (?string $url) use ($decodeMenuImageUrls, $isVercelBlobUrl, $deleteVercelBlobUrl): bool {
+    if (blank($url)) return false;
+
+    if ($isVercelBlobUrl($url)) {
+        $rows = DB::table('menu_items')->get(['image_url', 'image_urls']);
+        foreach ($rows as $row) {
+            if (in_array($url, $decodeMenuImageUrls($row->image_urls, $row->image_url), true)) return false;
+        }
+        return $deleteVercelBlobUrl($url);
+    }
+
     $path = parse_url($url, PHP_URL_PATH);
     if (!is_string($path) || !str_starts_with($path, '/storage/menus/')) return false;
     $filename = basename($path);
@@ -78,7 +109,7 @@ $deleteUnreferencedMenuImage = function (?string $url) use ($decodeMenuImageUrls
     return Storage::disk('public')->delete($relativePath);
 };
 
-$handleMenuImageUpload = function (Request $request) use ($denyUnlessRole, $decodeMenuImageUrls, $deleteUnreferencedMenuImage) {
+$handleMenuImageUpload = function (Request $request) use ($denyUnlessRole, $decodeMenuImageUrls, $deleteUnreferencedMenuImage, $deleteVercelBlobUrl) {
     if ($deny = $denyUnlessRole($request, ['admin'])) return $deny;
 
     $data = $request->validate([
@@ -91,9 +122,42 @@ $handleMenuImageUpload = function (Request $request) use ($denyUnlessRole, $deco
         return response()->json(['success' => false, 'message' => 'Menu aktif tidak ditemukan.'], 404);
     }
 
-    $path = $request->file('image')->store('menus', 'public');
-    if (!$path) return response()->json(['success' => false, 'message' => 'Foto menu gagal disimpan.'], 500);
-    $imageUrl = rtrim($request->getSchemeAndHttpHost(), '/') . '/storage/' . ltrim($path, '/');
+    $file = $request->file('image');
+    $blobToken = (string) config('services.vercel_blob.token', '');
+    $path = null;
+    $uploadedBlobUrl = null;
+
+    if ($blobToken !== '') {
+        $ext = strtolower($file->extension() ?: $file->getClientOriginalExtension() ?: 'jpg');
+        $mime = $file->getMimeType() ?: 'application/octet-stream';
+        $bytes = file_get_contents($file->getRealPath());
+        if ($bytes === false) {
+            return response()->json(['success' => false, 'message' => 'Foto menu gagal dibaca.'], 500);
+        }
+        $blobPath = 'menus/' . Str::random(32) . '.' . $ext;
+        try {
+            $upload = Http::withToken($blobToken)
+                ->withHeaders([
+                    'x-api-version' => '7',
+                    'x-add-random-suffix' => '1',
+                    'x-content-type' => $mime,
+                ])
+                ->timeout(20)
+                ->withBody($bytes, $mime)
+                ->put('https://blob.vercel-storage.com/' . $blobPath);
+            $uploadedBlobUrl = $upload->successful() ? $upload->json('url') : null;
+        } catch (Throwable) {
+            $uploadedBlobUrl = null;
+        }
+        if (!is_string($uploadedBlobUrl) || $uploadedBlobUrl === '') {
+            return response()->json(['success' => false, 'message' => 'Foto menu gagal disimpan.'], 500);
+        }
+        $imageUrl = $uploadedBlobUrl;
+    } else {
+        $path = $file->store('menus', 'public');
+        if (!$path) return response()->json(['success' => false, 'message' => 'Foto menu gagal disimpan.'], 500);
+        $imageUrl = rtrim($request->getSchemeAndHttpHost(), '/') . '/storage/' . ltrim($path, '/');
+    }
 
     if (!isset($data['menu_id'])) {
         return response()->json([
@@ -126,7 +190,8 @@ $handleMenuImageUpload = function (Request $request) use ($denyUnlessRole, $deco
             return ['old_urls' => $oldUrls, 'image_urls' => $urls];
         });
     } catch (Throwable $error) {
-        Storage::disk('public')->delete($path);
+        if ($uploadedBlobUrl !== null) $deleteVercelBlobUrl($uploadedBlobUrl);
+        elseif ($path !== null) Storage::disk('public')->delete($path);
         throw $error;
     }
 

@@ -10,6 +10,10 @@
     },
     "routes": [
         {
+            "src": "/storage/menus/(.*)",
+            "dest": "/menus/$1"
+        },
+        {
             "src": "/(js|build)/(.*)",
             "dest": "/$1/$2"
         },
