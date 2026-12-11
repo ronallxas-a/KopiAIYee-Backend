@@ -310,7 +310,7 @@ $assertInventoryUnlocked = function () {
     $lock = DB::table('inventory_locks')->where('id', 1)->lockForUpdate()->first();
     if ($lock && !empty($lock->active_stock_opname_id)) {
         throw ValidationException::withMessages([
-            'stock_opname' => ['Mutasi stok sedang dikunci karena Stock Opname berjalan atau menunggu persetujuan. Selesaikan atau tolak opname terlebih dahulu.'],
+            'stock_opname' => ['Mutasi stok manual sedang dikunci sementara (pesanan tetap berjalan) karena Stock Opname aktif. Selesaikan atau tolak opname terlebih dahulu.'],
         ]);
     }
     return $lock;
@@ -330,7 +330,7 @@ $assertBusinessDayOpen = function (?string $date = null) {
 // Pemakaian stok dicatat satu kali ketika pesanan diproses setelah kasir mengonfirmasi pembayaran.
 $deductOrderInventory = function (int $orderId, int $userId, string $orderNumber) use ($assertInventoryUnlocked, $assertBusinessDayOpen) {
     $assertBusinessDayOpen();
-    $assertInventoryUnlocked();
+    // Business-day guard above holds the inventory mutex; sales remain allowed during opname.
     $items = DB::table('order_items')->where('order_id', $orderId)->orderBy('id')->get();
     $needs = [];
     $recipeSnapshots = [];
@@ -534,7 +534,7 @@ $placeOrder = function (Request $request, bool $staffOrder, bool $guestWebOrder 
 
     return DB::transaction(function () use ($validated, $regularItems, $request, $staffOrder, $guestWebOrder, $orderChannel, $requestedRewardType, $assertInventoryUnlocked, $assertBusinessDayOpen, $calculateMenuRewardCoinCost, $rupiahPerCoin) {
         $assertBusinessDayOpen();
-        $assertInventoryUnlocked();
+        // Orders continue against recorded stock while an opname is in progress.
         $transferDestinationId = null;
         $transferProvider = null;
         if ($validated['payment_method'] === 'bank_transfer') {
@@ -1748,6 +1748,37 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
             return response()->json(['success' => true, 'message' => 'Barang gudang berhasil ditambahkan.', 'id' => $id], 201);
         });
     });
+    Route::post('/admin/warehouse-items/{warehouseItemId}/stock-in', function (Request $request, int $warehouseItemId) use ($denyUnlessRole, $assertBusinessDayOpen) {
+        if ($deny = $denyUnlessRole($request, ['admin', 'supervisor'])) return $deny;
+        $data = $request->validate([
+            'quantity' => ['required', 'numeric', 'gt:0', 'max:999999'],
+            'unit_price' => ['required', 'numeric', 'min:0', 'max:999999999'],
+        ]);
+        return DB::transaction(function () use ($request, $warehouseItemId, $data, $assertBusinessDayOpen) {
+            $assertBusinessDayOpen();
+            $item = DB::table('warehouse_items')->where('id', $warehouseItemId)->where('is_active', 1)->lockForUpdate()->first();
+            if (!$item) return response()->json(['success' => false, 'message' => 'Barang gudang tidak ditemukan.'], 404);
+            $factor = (float) $item->conversion_to_base;
+            if ($factor <= 0) throw ValidationException::withMessages(['unit' => ['Konversi satuan barang tidak valid.']]);
+            $added = round($data['quantity'] * $factor, 3);
+            if ($added <= 0) throw ValidationException::withMessages(['quantity' => ['Jumlah terlalu kecil.']]);
+            $before = (float) $item->current_stock;
+            $after = round($before + $added, 3);
+            $total = round($data['quantity'] * $data['unit_price'], 2);
+            $cost = round(($before * (float) $item->unit_cost + $total) / $after, 2);
+            $now = now('Asia/Jakarta');
+            DB::table('warehouse_items')->where('id', $item->id)->update(['current_stock' => $after, 'unit_cost' => $cost, 'updated_at' => $now]);
+            DB::table('warehouse_stock_movements')->insert([
+                'warehouse_item_id' => $item->id, 'user_id' => $request->user()->id, 'movement_type' => 'stock_in',
+                'entered_quantity' => $data['quantity'], 'entered_unit' => $item->purchase_unit,
+                'quantity_change' => $added, 'stock_before' => $before, 'stock_after' => $after,
+                'unit_cost' => round($data['unit_price'] / $factor, 2), 'total_cost' => $total,
+                'occurred_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+            return response()->json(['success' => true, 'message' => 'Stok gudang ditambahkan dan riwayat barang masuk tercatat.']);
+        });
+    });
+
     Route::post('/admin/ingredients/from-warehouse', function (Request $request) use ($denyUnlessRole, $assertInventoryUnlocked, $assertBusinessDayOpen) {
         if ($deny = $denyUnlessRole($request, ['admin'])) return $deny;
         $data = $request->validate([
@@ -1858,7 +1889,7 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
     Route::get('/admin/warehouse-movements', function (Request $request) use ($denyUnlessRole) {
         if ($deny = $denyUnlessRole($request, ['admin', 'supervisor', 'chef'])) return $deny;
         $rows = DB::table('warehouse_stock_movements as m')->join('warehouse_items as w', 'w.id', '=', 'm.warehouse_item_id')
-            ->leftJoin('users as u', 'u.id', '=', 'm.user_id')->whereIn('m.movement_type', ['opening', 'restock', 'withdrawal'])
+            ->leftJoin('users as u', 'u.id', '=', 'm.user_id')->whereIn('m.movement_type', ['opening', 'restock', 'stock_in', 'withdrawal'])
             ->orderByDesc('m.occurred_at')->limit(100)
             ->get(['m.id', 'm.warehouse_item_id', 'w.name as item_name', 'm.movement_type', 'm.entered_quantity', 'm.entered_unit', 'm.quantity_change', 'm.stock_after', 'm.unit_cost', 'm.total_cost', 'm.occurred_at', 'u.name as user_name']);
         return response()->json(['success' => true, 'data' => $rows]);
@@ -2374,7 +2405,7 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
                 ]);
             }
             DB::table('inventory_locks')->where('id', 1)->update(['active_stock_opname_id' => $sessionId, 'updated_at' => $now]);
-            return response()->json(['success' => true, 'message' => 'Stock Opname dimulai. Mutasi stok dikunci sampai sesi disetujui atau ditolak.', 'id' => $sessionId, 'data' => $loadIngredientOpname($sessionId)], 201);
+            return response()->json(['success' => true, 'message' => 'Stock Opname dimulai. Pesanan tetap berjalan. Simpan hitung fisik segera setelah menghitung setiap bahan.', 'id' => $sessionId, 'data' => $loadIngredientOpname($sessionId)], 201);
         });
     });
 
@@ -2393,7 +2424,10 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
             $detail = DB::table('stock_opname_details')->where('id', $detailId)->where('session_id', $sessionId)->lockForUpdate()->first();
             if (!$detail) return response()->json(['success' => false, 'message' => 'Detail bahan tidak ditemukan.'], 404);
             $physical = round((float) $data['physical_stock'], 3);
-            $difference = round($physical - (float) $detail->system_stock, 3);
+            $currentIngredient = DB::table('ingredients')->where('id', $detail->ingredient_id)->lockForUpdate()->first();
+            if (!$currentIngredient) throw ValidationException::withMessages(['ingredient' => ['Bahan tidak ditemukan.']]);
+            $systemAtCount = (float) $currentIngredient->current_stock;
+            $difference = round($physical - $systemAtCount, 3);
             if (abs($difference) > 0.000001 && empty($data['reason_code'])) {
                 throw ValidationException::withMessages(['reason_code' => ['Pilih penyebab selisih untuk bahan yang berbeda dari stok sistem.']]);
             }
@@ -2402,7 +2436,7 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
             }
             $now = now('Asia/Jakarta');
             DB::table('stock_opname_details')->where('id', $detailId)->update([
-                'physical_stock' => $physical, 'difference' => $difference,
+                'system_stock' => $systemAtCount, 'physical_stock' => $physical, 'difference' => $difference,
                 'variance_value' => round($difference * (float) $detail->unit_cost_snapshot, 2),
                 'reason_code' => $data['reason_code'] ?? null, 'note' => $data['note'] ?? null,
                 'counted_by' => $request->user()->id, 'counted_at' => $now, 'updated_at' => $now,
@@ -2435,7 +2469,7 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
                 'status' => 'pending_approval', 'submitted_by' => $request->user()->id,
                 'submitted_at' => $now, 'updated_at' => $now,
             ]);
-            return response()->json(['success' => true, 'message' => 'Stock Opname dikirim untuk persetujuan Supervisor/Admin. Stok tetap dikunci.']);
+            return response()->json(['success' => true, 'message' => 'Stock Opname dikirim untuk persetujuan. Pesanan tetap berjalan memakai stok tercatat.']);
         });
     });
 
@@ -2446,7 +2480,7 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
             if (!$lock || (int) $lock->active_stock_opname_id !== $sessionId) return response()->json(['success' => false, 'message' => 'Sesi ini bukan sesi opname aktif.'], 409);
             $session = DB::table('stock_opname_sessions')->where('id', $sessionId)->lockForUpdate()->first();
             if (!$session || $session->status !== 'pending_approval') return response()->json(['success' => false, 'message' => 'Hanya opname yang menunggu persetujuan yang bisa disetujui.'], 422);
-            if ((int) $session->performed_by === (int) $request->user()->id) {
+            if ($request->user()->role !== 'admin' && ((int) $session->performed_by === (int) $request->user()->id || (int) $session->submitted_by === (int) $request->user()->id || DB::table('stock_opname_details')->where('session_id', $sessionId)->where('counted_by', $request->user()->id)->exists())) {
                 return response()->json(['success' => false, 'message' => 'Petugas yang melakukan opname tidak boleh menyetujui opname-nya sendiri. Minta Admin/Supervisor lain memeriksa.'], 403);
             }
             $details = DB::table('stock_opname_details')->where('session_id', $sessionId)->orderBy('ingredient_id')->lockForUpdate()->get();
@@ -2455,7 +2489,9 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
                 if ($detail->physical_stock === null) throw ValidationException::withMessages(['details' => ['Ada bahan yang belum dihitung.']]);
                 $ingredient = DB::table('ingredients')->where('id', $detail->ingredient_id)->lockForUpdate()->first();
                 if (!$ingredient) throw ValidationException::withMessages(['ingredients' => ['Bahan pada opname tidak ditemukan.']]);
-                $before = (float) $ingredient->current_stock; $after = (float) $detail->physical_stock;
+                $before = (float) $ingredient->current_stock;
+                $after = round($before + (float) $detail->difference, 3);
+                if ($after < 0) throw ValidationException::withMessages(['stock' => ['Stok terbaru tidak cukup untuk koreksi opname. Tolak sesi dan hitung ulang.']]);
                 $difference = round($after - $before, 3); $variance = round($difference * (float) $detail->unit_cost_snapshot, 2);
                 DB::table('ingredients')->where('id', $ingredient->id)->update(['current_stock' => $after, 'updated_at' => $now]);
                 DB::table('ingredients')->where('id', $ingredient->id)->update(['stock_verified_at' => $now]);

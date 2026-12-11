@@ -11,6 +11,159 @@ use Tests\TestCase;
 
 class InventoryOrderProcessingTest extends TestCase
 {
+    public function test_admin_self_approval_preserves_sales_during_opname(): void
+    {
+        Sanctum::actingAs($this->user('admin', 'self-approval@example.test'));
+        $ingredientId = $this->ingredient(stock: 10, cost: 500, costVerified: true);
+        $this->menuWithRecipe($ingredientId, quantityPerServing: 1);
+        $this->pendingOrder(quantity: 2);
+        $start = $this->postJson('/api/admin/stock-opnames')->assertCreated();
+        $id = $start->json('id');
+        $detail = $start->json('data.details.0.id');
+        $this->patchJson("/api/stock-opnames/$id/details/$detail", ['physical_stock' => 9, 'reason_code' => 'waste'])->assertOk();
+        $this->postJson("/api/stock-opnames/$id/submit")->assertOk();
+        $this->postJson('/api/cashier/orders/ORD-TEST/paid')->assertOk();
+        $this->postJson("/api/admin/stock-opnames/$id/approve")->assertOk();
+        self::assertEqualsWithDelta(7, DB::table('ingredients')->where('id', $ingredientId)->value('current_stock'), .001);
+        $this->postJson("/api/admin/stock-opnames/$id/approve")->assertStatus(409);
+    }
+
+    public function test_warehouse_stock_in_converts_units_updates_average_cost_and_checks_roles(): void
+    {
+        $admin = $this->user('admin', 'wh-admin@example.test');
+        $supervisor = $this->user('supervisor', 'wh-sup@example.test');
+        $cashier = $this->user('cashier', 'wh-cashier@example.test');
+        $chef = $this->user('chef', 'wh-chef@example.test');
+
+        Sanctum::actingAs($admin);
+        $kgItemId = (int) $this->postJson('/api/admin/warehouse-items', [
+            'name' => 'Gula Pasir',
+            'purchase_unit' => 'kg',
+            'quantity' => 2,
+            'unit_price' => 15000,
+        ])->assertCreated()->json('id');
+
+        $dusItemId = (int) $this->postJson('/api/admin/warehouse-items', [
+            'name' => 'Cup 16oz',
+            'purchase_unit' => 'dus',
+            'package_size' => 50,
+            'quantity' => 1,
+            'unit_price' => 25000,
+        ])->assertCreated()->json('id');
+
+        // Unauthorized roles cannot add warehouse stock.
+        Sanctum::actingAs($cashier);
+        $this->postJson("/api/admin/warehouse-items/{$kgItemId}/stock-in", [
+            'quantity' => 1, 'unit_price' => 20000,
+        ])->assertForbidden();
+
+        Sanctum::actingAs($chef);
+        $this->postJson("/api/admin/warehouse-items/{$kgItemId}/stock-in", [
+            'quantity' => 1, 'unit_price' => 20000,
+        ])->assertForbidden();
+
+        // Supervisor adds 3 kg @ Rp 20.000/kg -> 2000g @ 15/g + 3000g @ 20/g = 5000g @ Rp 18/g.
+        Sanctum::actingAs($supervisor);
+        $this->postJson("/api/admin/warehouse-items/{$kgItemId}/stock-in", [
+            'quantity' => 3, 'unit_price' => 20000,
+        ])->assertOk()->assertJsonPath('success', true);
+
+        $kgItem = DB::table('warehouse_items')->where('id', $kgItemId)->first();
+        self::assertEqualsWithDelta(5000, (float) $kgItem->current_stock, 0.001);
+        self::assertEqualsWithDelta(18, (float) $kgItem->unit_cost, 0.01);
+
+        $kgMove = DB::table('warehouse_stock_movements')
+            ->where('warehouse_item_id', $kgItemId)->where('movement_type', 'stock_in')->first();
+        self::assertNotNull($kgMove);
+        self::assertSame($supervisor->id, (int) $kgMove->user_id);
+        self::assertEqualsWithDelta(3, (float) $kgMove->entered_quantity, 0.001);
+        self::assertSame('kg', $kgMove->entered_unit);
+        self::assertEqualsWithDelta(3000, (float) $kgMove->quantity_change, 0.001);
+        self::assertEqualsWithDelta(2000, (float) $kgMove->stock_before, 0.001);
+        self::assertEqualsWithDelta(5000, (float) $kgMove->stock_after, 0.001);
+        self::assertEqualsWithDelta(20, (float) $kgMove->unit_cost, 0.01);
+        self::assertEqualsWithDelta(60000, (float) $kgMove->total_cost, 0.01);
+
+        // Admin adds 2 dus (2 * 50 = 100 pcs) @ Rp 35.000/dus -> 50 pcs @ 500 + 100 pcs @ 700 = 150 pcs @ 633.33.
+        Sanctum::actingAs($admin);
+        $this->postJson("/api/admin/warehouse-items/{$dusItemId}/stock-in", [
+            'quantity' => 2, 'unit_price' => 35000,
+        ])->assertOk()->assertJsonPath('success', true);
+
+        $dusItem = DB::table('warehouse_items')->where('id', $dusItemId)->first();
+        self::assertEqualsWithDelta(150, (float) $dusItem->current_stock, 0.001);
+        self::assertEqualsWithDelta(633.33, (float) $dusItem->unit_cost, 0.01);
+
+        $history = $this->getJson('/api/admin/warehouse-movements')->assertOk()->json('data');
+        self::assertCount(4, $history);
+    }
+
+    public function test_supervisor_participation_rules_orders_during_opname_and_negative_stock_rejection(): void
+    {
+        $supStarter = $this->user('supervisor', 'sup-start@example.test');
+        $supCounter = $this->user('supervisor', 'sup-count@example.test');
+        $supSubmitter = $this->user('supervisor', 'sup-submit@example.test');
+        $supIndependent = $this->user('supervisor', 'sup-ok@example.test');
+        $cashier = $this->user('cashier', 'op-cashier@example.test');
+
+        $categoryId = (int) DB::table('categories')->insertGetId(['name' => 'Snack', 'sort_order' => 1, 'is_active' => 1]);
+        $ingredientId = $this->ingredient(stock: 5, cost: 1000, costVerified: true);
+        $menuId = $this->menuWithRecipe($ingredientId, quantityPerServing: 2);
+        DB::table('menu_items')->where('id', $menuId)->update(['category_id' => $categoryId, 'price' => 15000]);
+
+        Sanctum::actingAs($supStarter);
+        $start = $this->postJson('/api/admin/stock-opnames')->assertCreated();
+        $sessionId = (int) $start->json('id');
+        $detailId = (int) $start->json('data.details.0.id');
+
+        // Orders can still be created and paid during an active opname.
+        Sanctum::actingAs($cashier);
+        $createdOrder = $this->postJson('/api/staff/orders', [
+            'customer_name' => 'Pelanggan Saat Opname',
+            'service_type' => 'dine_in',
+            'table_number' => '2',
+            'payment_method' => 'cash',
+            'items' => [['menu_item_id' => $menuId, 'quantity' => 1]],
+        ])->assertCreated();
+        $orderNumber = (string) $createdOrder->json('data.order_number');
+
+        // Counter records a -2 difference against current stock (5 -> 3).
+        Sanctum::actingAs($supCounter);
+        $this->patchJson("/api/stock-opnames/{$sessionId}/details/{$detailId}", [
+            'physical_stock' => 3, 'reason_code' => 'waste',
+        ])->assertOk();
+
+        // Submitter submits opname.
+        Sanctum::actingAs($supSubmitter);
+        $this->postJson("/api/stock-opnames/{$sessionId}/submit")->assertOk();
+
+        // Participating supervisors (starter, counter, submitter) are all forbidden from approving.
+        foreach ([$supStarter, $supCounter, $supSubmitter] as $participant) {
+            Sanctum::actingAs($participant);
+            $this->postJson("/api/admin/stock-opnames/{$sessionId}/approve")->assertForbidden();
+        }
+
+        // Two paid orders consume 4 units (5 -> 1), so applying difference -2 would produce -1 (< 0) and must fail.
+        Sanctum::actingAs($cashier);
+        $this->postJson("/api/cashier/orders/{$orderNumber}/paid")->assertOk();
+        $secondOrder = $this->postJson('/api/staff/orders', [
+            'customer_name' => 'Pelanggan Kedua',
+            'service_type' => 'dine_in',
+            'table_number' => '3',
+            'payment_method' => 'cash',
+            'items' => [['menu_item_id' => $menuId, 'quantity' => 1]],
+        ])->assertCreated()->json('data.order_number');
+        $this->postJson("/api/cashier/orders/{$secondOrder}/paid")->assertOk();
+        self::assertEqualsWithDelta(1, (float) DB::table('ingredients')->where('id', $ingredientId)->value('current_stock'), 0.001);
+
+        Sanctum::actingAs($supIndependent);
+        $this->postJson("/api/admin/stock-opnames/{$sessionId}/approve")
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('stock');
+        self::assertEqualsWithDelta(1, (float) DB::table('ingredients')->where('id', $ingredientId)->value('current_stock'), 0.001);
+        self::assertSame('pending_approval', DB::table('stock_opname_sessions')->where('id', $sessionId)->value('status'));
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -569,6 +722,8 @@ class InventoryOrderProcessingTest extends TestCase
         }
 
         Schema::dropIfExists('coin_transactions');
+        Schema::dropIfExists('warehouse_stock_movements');
+        Schema::dropIfExists('warehouse_items');
         Schema::dropIfExists('ingredient_stock_movements');
         Schema::dropIfExists('stock_purchase_details');
         Schema::dropIfExists('stock_purchases');
@@ -587,6 +742,7 @@ class InventoryOrderProcessingTest extends TestCase
         Schema::dropIfExists('orders');
         Schema::dropIfExists('menu_recipe_ingredients');
         Schema::dropIfExists('menu_items');
+        Schema::dropIfExists('categories');
         Schema::dropIfExists('ingredients');
         Schema::dropIfExists('daily_closings');
         Schema::dropIfExists('inventory_locks');
@@ -608,15 +764,57 @@ class InventoryOrderProcessingTest extends TestCase
             $table->date('shift_date');
             $table->timestamps();
         });
-        Schema::create('menu_items', function (Blueprint $table) {
+        Schema::create('categories', function (Blueprint $table) {
             $table->id();
             $table->string('name');
+            $table->unsignedInteger('sort_order')->default(0);
+            $table->boolean('is_active')->default(true);
+            $table->timestamp('created_at')->nullable();
+        });
+        Schema::create('menu_items', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('category_id')->nullable();
+            $table->string('name');
+            $table->decimal('price', 12, 2)->default(0);
+            $table->unsignedInteger('discount_percent')->default(0);
+            $table->text('temperature_options')->nullable();
             $table->boolean('is_available')->default(true);
             $table->string('recipe_status')->default('pending');
             $table->unsignedBigInteger('recipe_validated_by')->nullable();
             $table->timestamp('recipe_validated_at')->nullable();
             $table->timestamp('deleted_at')->nullable();
             $table->timestamp('updated_at')->nullable();
+        });
+        Schema::create('warehouse_items', function (Blueprint $table) {
+            $table->id();
+            $table->string('name', 160);
+            $table->string('purchase_unit', 20);
+            $table->string('base_unit', 20);
+            $table->decimal('conversion_to_base', 14, 3)->default(1);
+            $table->decimal('package_size', 14, 3)->nullable();
+            $table->decimal('current_stock', 14, 3)->default(0);
+            $table->decimal('minimum_stock', 14, 3)->default(0);
+            $table->decimal('critical_stock', 14, 3)->default(0);
+            $table->decimal('unit_cost', 14, 2)->default(0);
+            $table->boolean('is_active')->default(true);
+            $table->unsignedBigInteger('created_by')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('warehouse_stock_movements', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('warehouse_item_id');
+            $table->unsignedBigInteger('ingredient_id')->nullable();
+            $table->unsignedBigInteger('user_id')->nullable();
+            $table->string('movement_type', 24);
+            $table->decimal('entered_quantity', 14, 3);
+            $table->string('entered_unit', 20);
+            $table->decimal('quantity_change', 14, 3);
+            $table->decimal('stock_before', 14, 3);
+            $table->decimal('stock_after', 14, 3);
+            $table->decimal('unit_cost', 14, 2)->default(0);
+            $table->decimal('total_cost', 15, 2)->default(0);
+            $table->dateTime('occurred_at');
+            $table->timestamps();
         });
         Schema::create('ingredients', function (Blueprint $table) {
             $table->id();
@@ -740,10 +938,15 @@ class InventoryOrderProcessingTest extends TestCase
         Schema::create('payments', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('order_id');
+            $table->string('provider')->nullable();
             $table->string('method')->nullable();
+            $table->unsignedBigInteger('transfer_destination_id')->nullable();
+            $table->string('provider_reference')->nullable();
+            $table->decimal('amount', 15, 2)->default(0);
             $table->string('status');
             $table->timestamp('paid_at')->nullable();
             $table->text('provider_payload')->nullable();
+            $table->timestamp('created_at')->nullable();
             $table->timestamp('updated_at')->nullable();
         });
         Schema::create('ingredient_stock_movements', function (Blueprint $table) {
