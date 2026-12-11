@@ -442,6 +442,7 @@ $loadOrders = function (?int $customerUserId = null, bool $staffView = false, st
         $order->transfer_confirmed = $transferMeta['transfer_confirmed'];
         $order->transfer_confirmed_at = $transferMeta['transfer_confirmed_at'];
         $order->transfer_proof_note = $transferMeta['transfer_proof_note'];
+        $order->receipt_token = OrderReceipt::token((int) $order->id, (string) $order->order_number);
         $order->receipt_url = OrderReceipt::url($baseUrl, (int) $order->id, (string) $order->order_number);
         unset($order->provider_payload);
 
@@ -770,12 +771,19 @@ $placeOrder = function (Request $request, bool $staffOrder, bool $guestWebOrder 
 
         $now = now();
         $paymentStatus = $validated['payment_method'] === 'cash' ? 'cash_due' : 'pending';
+        $optionalWebCustomer = null;
+        if ($guestWebOrder) {
+            $authUser = auth('sanctum')->user();
+            if ($authUser && $authUser->role === 'customer') {
+                $optionalWebCustomer = $authUser;
+            }
+        }
         $orderId = DB::table('orders')->insertGetId([
             'order_number' => $orderNumber,
-            'user_id' => ($staffOrder || $guestWebOrder) ? null : $request->user()->id,
+            'user_id' => $staffOrder ? null : ($guestWebOrder ? $optionalWebCustomer?->id : $request->user()->id),
             'created_by' => $staffOrder ? $request->user()->id : null,
             'customer_name' => $validated['customer_name'],
-            'customer_phone' => $validated['customer_phone'] ?? null,
+            'customer_phone' => $validated['customer_phone'] ?? ($guestWebOrder ? $optionalWebCustomer?->phone : null),
             'service_type' => $validated['service_type'],
             'table_number' => $validated['service_type'] === 'dine_in' ? ($validated['table_number'] ?? null) : null,
             'notes' => $validated['notes'] ?? null,

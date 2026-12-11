@@ -213,6 +213,21 @@ class WebOrderAndLoyaltyCoinsTest extends TestCase
             ->assertOk()
             ->assertSee('STRUK BELANJA · LUNAS')
             ->assertSee('Unduh Struk (PNG)');
+
+        // Optional customer login on /api/web/orders links order to account without requiring login for checkout.
+        $webCust = $this->user('customer', 'optional-login@example.test');
+        Sanctum::actingAs($webCust);
+        $linked = $this->postJson('/api/web/orders', [
+            'service_type' => 'dine_in',
+            'table_number' => '9',
+            'payment_method' => 'cash',
+            'items' => [['menu_item_id' => $menuId, 'quantity' => 1, 'temperature' => 'cold']],
+        ])->assertCreated();
+        $linkedNo = (string) $linked->json('data.order_number');
+        self::assertSame($webCust->id, (int) DB::table('orders')->where('order_number', $linkedNo)->value('user_id'));
+        $myOrders = $this->getJson('/api/orders')->assertOk();
+        self::assertSame($linkedNo, $myOrders->json('data.0.order_number'));
+        self::assertNotEmpty($myOrders->json('data.0.receipt_token'));
     }
 
     public function test_web_login_token_enforces_no_discount_no_coin_redeem_and_no_coin_earn(): void

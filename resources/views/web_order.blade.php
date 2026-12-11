@@ -255,6 +255,9 @@
       </div>
       <div class="top-actions">
         <button type="button" class="pill-btn gold" id="quickOrdersBtn">Bukti &amp; Struk</button>
+        <div id="authHeaderActions" style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="pill-btn" id="openAuthBtn">Masuk</button>
+        </div>
       </div>
     </div>
   </header>
@@ -391,13 +394,68 @@
     </div>
   </div>
 
+  <!-- Optional Auth Modal -->
+  <div class="overlay" id="authOverlay">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3 id="authModalTitle">Masuk Akun (Opsional)</h3>
+        <button type="button" class="close-x" onclick="closeModal('authOverlay')">&times;</button>
+      </div>
+      <div class="web-price-note" style="margin-top:0;">
+        Login bersifat <strong>opsional</strong> — Anda tetap bisa memesan, membayar, dan mengunduh struk tanpa akun. Masuk jika ingin riwayat pesanan tersimpan di akun Anda.
+      </div>
+      <div class="tabs" style="margin-bottom:12px;">
+        <button type="button" class="tab-btn active" id="authLoginModeBtn">Masuk</button>
+        <button type="button" class="tab-btn" id="authRegModeBtn">Daftar Baru</button>
+      </div>
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginIdentifier">Email atau Nomor HP</label>
+          <input id="loginIdentifier" type="text" required placeholder="email@contoh.com atau 08xxx">
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" required placeholder="Masukkan password akun">
+        </div>
+        <button type="submit" class="primary-btn" id="loginSubmitBtn">Masuk</button>
+      </form>
+      <form id="registerForm" style="display:none;">
+        <div class="field">
+          <label for="regName">Nama Lengkap</label>
+          <input id="regName" type="text" required placeholder="Nama Anda">
+        </div>
+        <div class="field">
+          <label for="regEmail">Email</label>
+          <input id="regEmail" type="email" placeholder="email@contoh.com">
+        </div>
+        <div class="field">
+          <label for="regPhone">Nomor HP</label>
+          <input id="regPhone" type="tel" placeholder="08xxxxxxxxxx">
+        </div>
+        <div class="field">
+          <label for="regPassword">Password (min. 8 karakter)</label>
+          <input id="regPassword" type="password" minlength="8" required placeholder="Minimal 8 karakter">
+        </div>
+        <div class="field">
+          <label for="regPasswordConf">Konfirmasi Password</label>
+          <input id="regPasswordConf" type="password" minlength="8" required placeholder="Ulangi password">
+        </div>
+        <button type="submit" class="primary-btn" id="regSubmitBtn">Daftar Akun Customer</button>
+      </form>
+    </div>
+  </div>
+
   <script>
     (function () {
       const INITIAL_TABLE = @json($initialTable);
+      const TOKEN_KEY = 'kopiai_web_token';
+      const USER_KEY = 'kopiai_web_user';
       const CART_KEY = 'kopiai_web_cart';
       const GUEST_ORDERS_KEY = 'kopiai_web_guest_orders';
 
       const state = {
+        token: localStorage.getItem(TOKEN_KEY) || '',
+        user: safeParse(localStorage.getItem(USER_KEY), null),
         categories: [],
         menus: [],
         destinations: [],
@@ -440,8 +498,47 @@
         localStorage.setItem(GUEST_ORDERS_KEY, JSON.stringify(state.guestRefs.slice(0, 20)));
         updateOrdersBadge();
       }
+      function saveAuth(token, user) {
+        state.token = token || '';
+        state.user = user || null;
+        if (state.token) localStorage.setItem(TOKEN_KEY, state.token);
+        else localStorage.removeItem(TOKEN_KEY);
+        if (state.user) localStorage.setItem(USER_KEY, JSON.stringify(state.user));
+        else localStorage.removeItem(USER_KEY);
+        if (state.user && state.user.name && !state.customerName.trim()) {
+          state.customerName = state.user.name;
+        }
+        renderAuthHeader();
+      }
+      function renderAuthHeader() {
+        const wrap = document.getElementById('authHeaderActions');
+        if (state.token && state.user) {
+          wrap.innerHTML =
+            `<span class="pill-btn" style="cursor:default;">${esc(state.user.name)}</span>` +
+            `<button type="button" class="pill-btn" id="logoutBtn">Keluar</button>`;
+          document.getElementById('logoutBtn').addEventListener('click', doLogout);
+        } else {
+          wrap.innerHTML = `<button type="button" class="pill-btn" id="openAuthBtn">Masuk</button>`;
+          document.getElementById('openAuthBtn').addEventListener('click', () => openModal('authOverlay'));
+        }
+      }
+      async function doLogout() {
+        try { await api('/logout', { method: 'POST' }); } catch (_) {}
+        saveAuth('', null);
+        if (state.activeTab === 'orders') loadOrders();
+        showAlert('Anda telah keluar dari akun. Pesanan tamu tetap dapat diakses.', false);
+      }
+      async function verifySession() {
+        if (!state.token) return;
+        try {
+          const res = await api('/user');
+          if (res.user) saveAuth(state.token, res.user);
+        } catch (_) {
+          saveAuth('', null);
+        }
+      }
       function updateOrdersBadge() {
-        const count = state.guestRefs.length;
+        const count = Math.max(state.guestRefs.length, state.orders.length);
         document.getElementById('tabOrdersBtn').textContent = count ? `Pesanan & Struk (${count})` : 'Pesanan & Struk';
         document.getElementById('quickOrdersBtn').textContent = count ? `Struk (${count})` : 'Bukti & Struk';
       }
@@ -469,6 +566,9 @@
         }, (opts && opts.headers) || {});
         if (opts && opts.body && !headers['Content-Type']) {
           headers['Content-Type'] = 'application/json';
+        }
+        if (state.token) {
+          headers['Authorization'] = 'Bearer ' + state.token;
         }
         const res = await fetch('/api' + path, Object.assign({}, opts, { headers }));
         const data = await res.json().catch(() => ({}));
@@ -870,12 +970,7 @@
       }
 
       async function loadOrders() {
-        if (!state.guestRefs.length) {
-          state.orders = [];
-          renderOrders();
-          return;
-        }
-        const results = await Promise.all(
+        const guestResults = await Promise.all(
           state.guestRefs.map(async (ref) => {
             try {
               const res = await api('/web/orders/' + encodeURIComponent(ref.order_number) + '?token=' + encodeURIComponent(ref.token));
@@ -885,7 +980,26 @@
             }
           })
         );
-        state.orders = results.filter(Boolean);
+
+        let accountOrders = [];
+        if (state.token && state.user && state.user.role === 'customer') {
+          try {
+            const accRes = await api('/orders');
+            accountOrders = accRes.data || [];
+          } catch (err) {
+            if (err.status === 401) saveAuth('', null);
+          }
+        }
+
+        const byNumber = new Map();
+        guestResults.filter(Boolean).forEach((o) => byNumber.set(o.order_number, o));
+        accountOrders.forEach((o) => {
+          if (!byNumber.has(o.order_number)) byNumber.set(o.order_number, o);
+        });
+        state.orders = Array.from(byNumber.values()).sort((a, b) =>
+          String(b.created_at || '').localeCompare(String(a.created_at || ''))
+        );
+        updateOrdersBadge();
         renderOrders();
       }
 
@@ -1046,9 +1160,75 @@
         }
       });
 
+      // Optional auth modal switching & submit
+      function setAuthMode(mode) {
+        const isLogin = mode === 'login';
+        document.getElementById('authLoginModeBtn').classList.toggle('active', isLogin);
+        document.getElementById('authRegModeBtn').classList.toggle('active', !isLogin);
+        document.getElementById('loginForm').style.display = isLogin ? 'block' : 'none';
+        document.getElementById('registerForm').style.display = isLogin ? 'none' : 'block';
+        document.getElementById('authModalTitle').textContent = isLogin ? 'Masuk Akun (Opsional)' : 'Daftar Akun Customer';
+      }
+      document.getElementById('authLoginModeBtn').addEventListener('click', () => setAuthMode('login'));
+      document.getElementById('authRegModeBtn').addEventListener('click', () => setAuthMode('register'));
+
+      document.getElementById('loginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('loginSubmitBtn');
+        btn.disabled = true;
+        try {
+          const res = await api('/login', {
+            method: 'POST',
+            body: JSON.stringify({
+              identifier: document.getElementById('loginIdentifier').value.trim(),
+              password: document.getElementById('loginPassword').value,
+              channel: 'web',
+            }),
+          });
+          saveAuth(res.token, res.user);
+          closeModal('authOverlay');
+          document.getElementById('loginPassword').value = '';
+          showAlert('Selamat datang, ' + (res.user ? res.user.name : 'Pelanggan') + '!', false);
+          if (state.activeTab === 'orders') loadOrders();
+        } catch (err) {
+          showAlert(err.message || 'Login gagal.', true);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById('registerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('regSubmitBtn');
+        btn.disabled = true;
+        try {
+          const res = await api('/register', {
+            method: 'POST',
+            body: JSON.stringify({
+              name: document.getElementById('regName').value.trim(),
+              email: document.getElementById('regEmail').value.trim() || null,
+              phone: document.getElementById('regPhone').value.trim() || null,
+              password: document.getElementById('regPassword').value,
+              password_confirmation: document.getElementById('regPasswordConf').value,
+              channel: 'web',
+            }),
+          });
+          saveAuth(res.token, res.user);
+          closeModal('authOverlay');
+          showAlert('Akun customer berhasil dibuat. Selamat memesan!', false);
+          if (state.activeTab === 'orders') loadOrders();
+        } catch (err) {
+          showAlert(err.message || 'Registrasi gagal.', true);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
       // Init
+      renderAuthHeader();
       updateOrdersBadge();
       renderCartBar();
+      verifySession().then(() => { if (state.activeTab === 'orders') loadOrders(); });
       loadCatalog();
     })();
   </script>
