@@ -85,6 +85,52 @@ class WebOrderAndLoyaltyCoinsTest extends TestCase
         self::assertArrayNotHasKey('order_id', $ordersRes->json('data.0.items.0'));
     }
 
+    public function test_login_blocks_second_device_until_logout_or_idle_expiry(): void
+    {
+        $admin = $this->user('admin', 'single-device@example.test');
+
+        $first = $this->postJson('/api/login', [
+            'identifier' => 'single-device@example.test',
+            'password' => 'secret1234',
+        ])->assertOk();
+        $firstToken = (string) $first->json('token');
+
+        // Wrong password must still return 401 without leaking active session status.
+        $this->postJson('/api/login', [
+            'identifier' => 'single-device@example.test',
+            'password' => 'wrong-pass',
+        ])->assertStatus(401)->assertJsonPath('message', 'Email/nomor HP atau password salah.');
+
+        // Second device with valid password gets 409 conflict message.
+        $this->postJson('/api/login', [
+            'identifier' => 'single-device@example.test',
+            'password' => 'secret1234',
+        ])->assertStatus(409)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('message', 'Akun ini sedang digunakan di perangkat lain. Silakan keluar (logout) dari perangkat tersebut terlebih dahulu.');
+
+        // After logout, second device can log in cleanly.
+        $this->withHeader('Authorization', 'Bearer ' . $firstToken)
+            ->postJson('/api/logout')
+            ->assertOk();
+
+        $this->postJson('/api/login', [
+            'identifier' => 'single-device@example.test',
+            'password' => 'secret1234',
+        ])->assertOk();
+
+        // Idle token (>30 minutes old) is pruned so forgotten devices do not cause permanent lockout.
+        DB::table('personal_access_tokens')
+            ->where('tokenable_id', $admin->id)
+            ->update(['created_at' => now()->subMinutes(31), 'last_used_at' => null]);
+
+        $this->postJson('/api/login', [
+            'identifier' => 'single-device@example.test',
+            'password' => 'secret1234',
+        ])->assertOk();
+        self::assertSame(1, DB::table('personal_access_tokens')->where('tokenable_id', $admin->id)->count());
+    }
+
     public function test_web_login_token_enforces_no_discount_no_coin_redeem_and_no_coin_earn(): void
     {
         $customer = $this->user('customer', 'webcust@example.test', coinBalance: 30);
