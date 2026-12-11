@@ -1071,37 +1071,23 @@ Route::post('/login', function (Request $request) use ($resolveAuthChannel) {
         return response()->json(['success' => false, 'message' => 'Email/nomor HP atau password salah.'], 401);
     }
     $tokenName = $resolveAuthChannel($request) === 'web' ? 'web-order' : 'android-app';
-    $now = now();
-    // shortcut: 30m idle window assumes abandoned sessions without logout, add explicit force_login if instant device takeover is needed
-    $idleCutoff = $now->copy()->subMinutes(30)->toDateTimeString();
+    $hadActiveSession = false;
 
-    $token = DB::transaction(function () use ($user, $tokenName, $now, $idleCutoff) {
-        // Lock user row so concurrent logins cannot both issue tokens.
+    $token = DB::transaction(function () use ($user, $tokenName, &$hadActiveSession) {
+        // Lock user row so concurrent logins serialize cleanly and only the newest device stays active.
         DB::table('users')->where('id', $user->id)->lockForUpdate()->first();
-        $user->tokens()
-            ->where(function ($q) use ($now, $idleCutoff) {
-                $q->where(fn ($exp) => $exp->whereNotNull('expires_at')->where('expires_at', '<=', $now))
-                    ->orWhereRaw('COALESCE(last_used_at, created_at) < ?', [$idleCutoff])
-                    ->orWhere(fn ($nullTs) => $nullTs->whereNull('last_used_at')->whereNull('created_at'));
-            })
-            ->delete();
-
-        if ($user->tokens()->exists()) {
-            return null;
-        }
+        $hadActiveSession = $user->tokens()->exists();
+        $user->tokens()->delete();
 
         return $user->createToken($tokenName)->plainTextToken;
     });
 
-    if ($token === null) {
-        return response()->json([
-            'success' => false,
-            'message' => 'Akun ini sedang digunakan di perangkat lain. Silakan keluar (logout) dari perangkat tersebut terlebih dahulu.',
-        ], 409);
-    }
-
     return response()->json([
-        'success' => true, 'message' => 'Login berhasil.', 'token' => $token,
+        'success' => true,
+        'message' => $hadActiveSession
+            ? 'Login berhasil. Sesi akun di perangkat lain otomatis dikeluarkan.'
+            : 'Login berhasil.',
+        'token' => $token,
         'user' => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'phone' => $user->phone, 'role' => $user->role, 'coin_balance' => (int) ($user->coin_balance ?? 0)],
     ]);
 })->middleware('throttle:8,1');

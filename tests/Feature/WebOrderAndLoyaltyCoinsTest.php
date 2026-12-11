@@ -85,50 +85,57 @@ class WebOrderAndLoyaltyCoinsTest extends TestCase
         self::assertArrayNotHasKey('order_id', $ordersRes->json('data.0.items.0'));
     }
 
-    public function test_login_blocks_second_device_until_logout_or_idle_expiry(): void
+    public function test_login_on_new_device_revokes_previous_device_session(): void
     {
         $admin = $this->user('admin', 'single-device@example.test');
 
         $first = $this->postJson('/api/login', [
             'identifier' => 'single-device@example.test',
             'password' => 'secret1234',
-        ])->assertOk();
+        ])->assertOk()->assertJsonPath('message', 'Login berhasil.');
         $firstToken = (string) $first->json('token');
 
-        // Wrong password must still return 401 without leaking active session status.
+        $this->withHeader('Authorization', 'Bearer ' . $firstToken)
+            ->getJson('/api/user')
+            ->assertOk();
+
+        // Wrong password must fail with 401 and must NOT revoke the active device's token.
         $this->postJson('/api/login', [
             'identifier' => 'single-device@example.test',
             'password' => 'wrong-pass',
         ])->assertStatus(401)->assertJsonPath('message', 'Email/nomor HP atau password salah.');
 
-        // Second device with valid password gets 409 conflict message.
-        $this->postJson('/api/login', [
-            'identifier' => 'single-device@example.test',
-            'password' => 'secret1234',
-        ])->assertStatus(409)
-            ->assertJsonPath('success', false)
-            ->assertJsonPath('message', 'Akun ini sedang digunakan di perangkat lain. Silakan keluar (logout) dari perangkat tersebut terlebih dahulu.');
-
-        // After logout, second device can log in cleanly.
         $this->withHeader('Authorization', 'Bearer ' . $firstToken)
-            ->postJson('/api/logout')
+            ->getJson('/api/user')
             ->assertOk();
 
-        $this->postJson('/api/login', [
+        // Second device logs in cleanly and automatically revokes the first device's session.
+        $second = $this->postJson('/api/login', [
             'identifier' => 'single-device@example.test',
             'password' => 'secret1234',
-        ])->assertOk();
+            'channel' => 'web',
+        ])->assertOk()
+            ->assertJsonPath('message', 'Login berhasil. Sesi akun di perangkat lain otomatis dikeluarkan.');
+        $secondToken = (string) $second->json('token');
 
-        // Idle token (>30 minutes old) is pruned so forgotten devices do not cause permanent lockout.
-        DB::table('personal_access_tokens')
-            ->where('tokenable_id', $admin->id)
-            ->update(['created_at' => now()->subMinutes(31), 'last_used_at' => null]);
-
-        $this->postJson('/api/login', [
-            'identifier' => 'single-device@example.test',
-            'password' => 'secret1234',
-        ])->assertOk();
         self::assertSame(1, DB::table('personal_access_tokens')->where('tokenable_id', $admin->id)->count());
+
+        // Clear Sanctum guard cache between sequential requests in the same test process.
+        $this->app['auth']->forgetGuards();
+
+        // Old device's token is rejected with 401 session_revoked so the old device auto-logs out.
+        $this->withHeader('Authorization', 'Bearer ' . $firstToken)
+            ->getJson('/api/user')
+            ->assertStatus(401)
+            ->assertJsonPath('code', 'session_revoked')
+            ->assertJsonPath('message', 'Sesi Anda telah berakhir karena akun masuk di perangkat lain. Silakan login kembali.');
+
+        $this->app['auth']->forgetGuards();
+
+        // New device's token works normally.
+        $this->withHeader('Authorization', 'Bearer ' . $secondToken)
+            ->getJson('/api/user')
+            ->assertOk();
     }
 
     public function test_guest_web_order_dine_in_takeaway_transfer_status_and_receipt(): void

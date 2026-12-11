@@ -523,8 +523,11 @@
         }
       }
       async function doLogout() {
-        try { await api('/logout', { method: 'POST' }); } catch (_) {}
+        const oldToken = state.token;
         saveAuth('', null);
+        if (oldToken) {
+          try { await api('/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + oldToken } }); } catch (_) {}
+        }
         if (state.activeTab === 'orders') loadOrders();
         showAlert('Anda telah keluar dari akun. Pesanan tamu tetap dapat diakses.', false);
       }
@@ -534,7 +537,7 @@
           const res = await api('/user');
           if (res.user) saveAuth(state.token, res.user);
         } catch (_) {
-          saveAuth('', null);
+          // 401 auto-logout & alert is handled centrally inside api().
         }
       }
       function updateOrdersBadge() {
@@ -567,7 +570,7 @@
         if (opts && opts.body && !headers['Content-Type']) {
           headers['Content-Type'] = 'application/json';
         }
-        if (state.token) {
+        if (state.token && !headers['Authorization']) {
           headers['Authorization'] = 'Bearer ' + state.token;
         }
         const res = await fetch('/api' + path, Object.assign({}, opts, { headers }));
@@ -577,6 +580,11 @@
           if (data.errors) {
             const first = Object.values(data.errors).flat()[0];
             if (first) errMsg = first;
+          }
+          if (res.status === 401 && headers['Authorization'] && state.token) {
+            saveAuth('', null);
+            showAlert(errMsg || 'Sesi Anda telah berakhir karena akun masuk di perangkat lain.', true);
+            if (state.activeTab === 'orders') loadOrders();
           }
           const err = new Error(errMsg);
           err.status = res.status;
@@ -1188,7 +1196,10 @@
           saveAuth(res.token, res.user);
           closeModal('authOverlay');
           document.getElementById('loginPassword').value = '';
-          showAlert('Selamat datang, ' + (res.user ? res.user.name : 'Pelanggan') + '!', false);
+          const welcomeMsg = (res.message && res.message !== 'Login berhasil.')
+            ? res.message
+            : ('Selamat datang, ' + (res.user ? res.user.name : 'Pelanggan') + '!');
+          showAlert(welcomeMsg, false);
           if (state.activeTab === 'orders') loadOrders();
         } catch (err) {
           showAlert(err.message || 'Login gagal.', true);
@@ -1229,6 +1240,12 @@
       updateOrdersBadge();
       renderCartBar();
       verifySession().then(() => { if (state.activeTab === 'orders') loadOrders(); });
+      setInterval(() => {
+        if (state.token && document.visibilityState === 'visible') verifySession();
+      }, 8000);
+      document.addEventListener('visibilitychange', () => {
+        if (state.token && document.visibilityState === 'visible') verifySession();
+      });
       loadCatalog();
     })();
   </script>
