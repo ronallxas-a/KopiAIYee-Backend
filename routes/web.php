@@ -13,6 +13,8 @@ $renderWebOrder = function (Request $request) {
 
 Route::get('/', $renderWebOrder)->name('web.home');
 Route::get('/order', $renderWebOrder)->name('web.order');
+// Public shell only; all dashboard data/actions require Sanctum and role checks.
+Route::view('/dashboard', 'staff_dashboard')->name('web.dashboard');
 
 Route::get('/qr', function (Request $request) {
     $table = trim((string) ($request->query('table') ?? $request->query('meja') ?? ''));

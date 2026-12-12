@@ -22,7 +22,41 @@ class WebOrderAndLoyaltyCoinsTest extends TestCase
     {
         $this->get('/')->assertOk()->assertSee('Kopi A/I');
         $this->get('/order?table=4')->assertOk()->assertSee('Harga Normal Web');
+        $this->get('/dashboard')->assertOk()->assertSee('Ruang kerja');
         $this->get('/qr?table=4')->assertOk()->assertSee('QR Code Pesanan Web');
+    }
+
+    public function test_dashboard_role_permissions_block_supervisor_from_admin_data_and_reject_guests(): void
+    {
+        $admin = $this->user('admin', 'dash-admin@example.test');
+        $supervisor = $this->user('supervisor', 'dash-sup@example.test');
+        $customer = $this->user('customer', 'dash-cust@example.test');
+        $this->ingredient(stock: 15);
+
+        // Unauthenticated requests to protected dashboard APIs must return 401.
+        foreach (['/api/user', '/api/admin/dashboard', '/api/cashier/orders', '/api/admin/warehouse-items', '/api/admin/ingredients', '/api/stock-opname/active'] as $ep) {
+            $this->getJson($ep)->assertStatus(401);
+        }
+
+        // Customer must get 403 on all staff dashboard endpoints.
+        Sanctum::actingAs($customer);
+        foreach (['/api/admin/dashboard', '/api/cashier/orders', '/api/admin/warehouse-items', '/api/admin/ingredients', '/api/stock-opname/active'] as $ep) {
+            $this->getJson($ep)->assertStatus(403);
+        }
+
+        // Supervisor can access Bahan, Gudang, Opname, but MUST get 403 on admin-only Ringkasan & Pesanan.
+        Sanctum::actingAs($supervisor);
+        $this->getJson('/api/admin/dashboard')->assertStatus(403);
+        $this->getJson('/api/cashier/orders')->assertStatus(403);
+        $this->getJson('/api/admin/warehouse-items')->assertOk()->assertJsonPath('success', true);
+        $this->getJson('/api/admin/ingredients')->assertOk()->assertJsonPath('success', true);
+        $this->getJson('/api/stock-opname/active')->assertOk()->assertJsonPath('success', true);
+
+        // Admin can access all 5 dashboard endpoints.
+        Sanctum::actingAs($admin);
+        foreach (['/api/admin/dashboard', '/api/cashier/orders', '/api/admin/warehouse-items', '/api/admin/ingredients', '/api/stock-opname/active'] as $ep) {
+            $this->getJson($ep)->assertOk()->assertJsonPath('success', true);
+        }
     }
 
     public function test_web_menu_strips_discounts_while_app_menu_keeps_discounts(): void
@@ -473,6 +507,7 @@ class WebOrderAndLoyaltyCoinsTest extends TestCase
             'coin_transactions', 'personal_access_tokens', 'ingredient_stock_movements',
             'inventory_audit_logs', 'payments', 'order_items', 'orders',
             'menu_recipe_ingredients', 'menu_items', 'categories', 'ingredients',
+            'ingredient_categories', 'warehouse_items', 'staff_shifts',
             'daily_closings', 'inventory_locks', 'transfer_destinations', 'users',
         ] as $table) {
             Schema::dropIfExists($table);
@@ -521,15 +556,50 @@ class WebOrderAndLoyaltyCoinsTest extends TestCase
             $table->timestamp('deleted_at')->nullable();
             $table->timestamp('updated_at')->nullable();
         });
+        Schema::create('ingredient_categories', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('area')->default('bar');
+        });
+        Schema::create('warehouse_items', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->string('purchase_unit')->default('kg');
+            $table->string('base_unit')->default('gram');
+            $table->decimal('conversion_to_base', 14, 3)->default(1000);
+            $table->decimal('package_size', 14, 3)->nullable();
+            $table->decimal('current_stock', 14, 3)->default(0);
+            $table->decimal('minimum_stock', 14, 3)->default(0);
+            $table->decimal('critical_stock', 14, 3)->default(0);
+            $table->decimal('unit_cost', 14, 2)->default(0);
+            $table->boolean('is_active')->default(true);
+            $table->unsignedBigInteger('created_by')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('staff_shifts', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->date('shift_date');
+            $table->timestamps();
+        });
         Schema::create('ingredients', function (Blueprint $table) {
             $table->id();
             $table->string('name');
             $table->string('unit');
+            $table->string('ingredient_type')->default('raw_material');
+            $table->string('preparation_recipe_status')->nullable();
             $table->decimal('current_stock', 14, 3);
+            $table->decimal('minimum_stock', 14, 3)->default(0);
+            $table->decimal('critical_stock', 14, 3)->default(0);
             $table->decimal('unit_cost', 14, 2);
             $table->boolean('is_active')->default(true);
+            $table->unsignedBigInteger('category_id')->nullable();
+            $table->string('supplier_name')->nullable();
             $table->timestamp('cost_verified_at')->nullable();
             $table->timestamp('stock_verified_at')->nullable();
+            $table->string('cost_source')->nullable();
+            $table->timestamp('last_stock_in_at')->nullable();
+            $table->unsignedBigInteger('warehouse_item_id')->nullable();
             $table->timestamp('updated_at')->nullable();
         });
         Schema::create('menu_recipe_ingredients', function (Blueprint $table) {

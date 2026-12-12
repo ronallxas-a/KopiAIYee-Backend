@@ -44,23 +44,24 @@
     }
     .topbar-inner {
       max-width: 960px; margin: 0 auto;
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
     }
     .brand-title {
       font-family: Georgia, "Times New Roman", serif;
       font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: var(--paper);
     }
-    .brand-sub { font-size: 11px; color: #D6C2AF; display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+    .brand-sub { font-size: 11px; color: #D6C2AF; display: flex; align-items: center; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
     .table-tag {
       background: rgba(196, 146, 94, 0.25); color: var(--peach); border: 1px solid rgba(196, 146, 94, 0.5);
       padding: 1px 8px; border-radius: 999px; font-weight: 700; font-size: 10px;
     }
-    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
     .pill-btn {
       border: 1px solid rgba(231, 201, 159, 0.35); background: rgba(255, 255, 255, 0.08);
       color: var(--paper); padding: 7px 12px; border-radius: 999px;
-      font-size: 12px; font-weight: 700; cursor: pointer;
+      font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
     }
+    .pill-btn.user-pill { max-width: 118px; overflow: hidden; text-overflow: ellipsis; cursor: default; }
     .pill-btn.gold { background: var(--gold); color: var(--ink); border-color: var(--gold); }
     .container { max-width: 960px; margin: 0 auto; padding: 14px 14px 20px; }
     .app-banner {
@@ -241,6 +242,22 @@
       background: var(--sand); border: 1px solid var(--gold); border-radius: 14px; padding: 13px; margin: 10px 0 12px;
     }
     .summary-total { font-size: 22px; font-weight: 900; color: var(--brown); margin-top: 2px; }
+    .menu-card,.sheet{background:rgba(255,255,255,.88);border:1px solid rgba(255,255,255,.9);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 8px 24px #35251408}
+    .menu-card{transition:transform .22s ease,box-shadow .22s ease}
+    .menu-card:hover{transform:translateY(-3px);box-shadow:0 12px 28px #35251412}
+    .tabs{background:rgba(255,255,255,.7);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+    button{transition:background .18s,transform .18s}button:active{transform:scale(.98)}
+    button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2.5px solid var(--brown);outline-offset:2px}
+    .overlay.open{animation:veilIn .2s ease}.overlay.open .sheet{animation:sheetIn .28s ease-out}
+    @keyframes veilIn{from{opacity:0}to{opacity:1}}@keyframes sheetIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+    #paymentSuccess{border:1px solid #fff;border-radius:24px;background:#fffffff5;color:var(--ink);padding:34px 26px;text-align:center;max-width:360px;width:calc(100% - 32px);margin:auto;box-shadow:0 24px 80px #0002}
+    #paymentSuccess::backdrop{background:#21181266;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+    #paymentSuccess[open]{animation:sheetIn .3s ease-out}#paymentSuccess svg{width:76px;height:76px;margin:0 auto 18px;display:block;color:#367251}
+    #paymentSuccess[open] path{stroke-dasharray:70;stroke-dashoffset:70;animation:checkIn .55s .15s ease forwards}
+    @keyframes checkIn{to{stroke-dashoffset:0}}
+    #paymentSuccess h2{font:25px Georgia,serif;margin-bottom:12px}#paymentSuccess p{margin-bottom:20px;line-height:1.6}
+    @media(max-width:420px){#paymentSuccess{padding:26px 20px}.brand-title{font-size:17px}.pill-btn{padding:6px 10px;font-size:11px}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}#paymentSuccess path{stroke-dashoffset:0!important}}
   </style>
 </head>
 <body>
@@ -445,6 +462,7 @@
     </div>
   </div>
 
+  <dialog id="paymentSuccess" aria-labelledby="paymentSuccessTitle"><svg viewBox="0 0 80 80" fill="none" aria-hidden="true"><circle cx="40" cy="40" r="36" fill="#e7f1e9"/><path d="M23 40l12 12 23-25" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><h2 id="paymentSuccessTitle">Pembayaran berhasil</h2><p id="paymentSuccessText"></p><button type="button" class="primary-btn" onclick="document.getElementById('paymentSuccess').close()">Lanjutkan</button></dialog>
   <script>
     (function () {
       const INITIAL_TABLE = @json($initialTable);
@@ -452,6 +470,38 @@
       const USER_KEY = 'kopiai_web_user';
       const CART_KEY = 'kopiai_web_cart';
       const GUEST_ORDERS_KEY = 'kopiai_web_guest_orders';
+      const PAYMENT_STATUS_KEY = 'kopiai_web_payment_statuses';
+      const savedStatuses = safeParse(localStorage.getItem(PAYMENT_STATUS_KEY), {});
+      const observedPayments = new Map(Object.entries(
+        savedStatuses && typeof savedStatuses === 'object' && !Array.isArray(savedStatuses) ? savedStatuses : {}
+      ));
+      const paymentQueue = [];
+      let activePaymentNumber = '';
+      let isLoadingOrders = false;
+      let queuedReloadOrders = false;
+      const successDialog = document.getElementById('paymentSuccess');
+      function persistObservedPayments() {
+        const entries = Array.from(observedPayments.entries()).slice(-40);
+        try { localStorage.setItem(PAYMENT_STATUS_KEY, JSON.stringify(Object.fromEntries(entries))); } catch (_) {}
+      }
+      function showNextPayment() {
+        if (successDialog.open || !paymentQueue.length) return;
+        const number = paymentQueue.shift();
+        activePaymentNumber = number;
+        localStorage.setItem('kopiai_paid_seen_' + number, '1');
+        observedPayments.set(number, 'paid');
+        persistObservedPayments();
+        document.getElementById('paymentSuccessText').textContent = 'Pembayaran pesanan ' + number + ' telah dikonfirmasi kasir. Terima kasih!';
+        successDialog.showModal();
+      }
+      successDialog.addEventListener('close', () => {
+        activePaymentNumber = '';
+        if (paymentQueue.length) setTimeout(showNextPayment, 80);
+      });
+      function routeStaff(user) {
+        if (user && ['admin', 'supervisor'].includes(user.role)) { location.replace('/dashboard'); return true; }
+        return false;
+      }
 
       const state = {
         token: localStorage.getItem(TOKEN_KEY) || '',
@@ -514,7 +564,7 @@
         const wrap = document.getElementById('authHeaderActions');
         if (state.token && state.user) {
           wrap.innerHTML =
-            `<span class="pill-btn" style="cursor:default;">${esc(state.user.name)}</span>` +
+            `<span class="pill-btn user-pill" title="${esc(state.user.name)}">${esc(state.user.name)}</span>` +
             `<button type="button" class="pill-btn" id="logoutBtn">Keluar</button>`;
           document.getElementById('logoutBtn').addEventListener('click', doLogout);
         } else {
@@ -535,7 +585,7 @@
         if (!state.token) return;
         try {
           const res = await api('/user');
-          if (res.user) saveAuth(state.token, res.user);
+          if (res.user) { saveAuth(state.token, res.user); routeStaff(res.user); }
         } catch (_) {
           // 401 auto-logout & alert is handled centrally inside api().
         }
@@ -553,7 +603,8 @@
         const box = document.getElementById('alertBox');
         document.getElementById('alertText').textContent = msg;
         box.className = 'alert show ' + (isErr ? 'err' : 'ok');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
       }
       window.closeModal = function (id) {
         document.getElementById(id).classList.remove('open');
@@ -844,7 +895,7 @@
           const downloadUrl = receiptUrl + '&download=1';
 
           let statusSection = '';
-          if (isPaid) {
+          if (isPaid && !isCancel) {
             statusSection = `
               <div class="proof-box ok">
                 <strong>✓ Pembayaran Terpenuhi (LUNAS)</strong><br>
@@ -978,37 +1029,69 @@
       }
 
       async function loadOrders() {
-        const guestResults = await Promise.all(
-          state.guestRefs.map(async (ref) => {
-            try {
-              const res = await api('/web/orders/' + encodeURIComponent(ref.order_number) + '?token=' + encodeURIComponent(ref.token));
-              return res.data || null;
-            } catch (_) {
-              return null;
-            }
-          })
-        );
+        if (isLoadingOrders) {
+          queuedReloadOrders = true;
+          return;
+        }
+        isLoadingOrders = true;
+        try {
+          const guestResults = await Promise.all(
+            state.guestRefs.map(async (ref) => {
+              try {
+                const res = await api('/web/orders/' + encodeURIComponent(ref.order_number) + '?token=' + encodeURIComponent(ref.token));
+                return res.data || null;
+              } catch (_) {
+                return null;
+              }
+            })
+          );
 
-        let accountOrders = [];
-        if (state.token && state.user && state.user.role === 'customer') {
-          try {
-            const accRes = await api('/orders');
-            accountOrders = accRes.data || [];
-          } catch (err) {
-            if (err.status === 401) saveAuth('', null);
+          let accountOrders = [];
+          if (state.token && state.user && state.user.role === 'customer') {
+            try {
+              const accRes = await api('/orders');
+              accountOrders = accRes.data || [];
+            } catch (err) {
+              if (err.status === 401) saveAuth('', null);
+            }
+          }
+
+          const byNumber = new Map();
+          guestResults.filter(Boolean).forEach((o) => byNumber.set(o.order_number, o));
+          accountOrders.forEach((o) => {
+            if (!byNumber.has(o.order_number)) byNumber.set(o.order_number, o);
+          });
+          state.orders = Array.from(byNumber.values()).sort((a, b) =>
+            String(b.created_at || '').localeCompare(String(a.created_at || ''))
+          );
+          let statusesChanged = false;
+          state.orders.forEach(order => {
+            const number = order.order_number;
+            const status = String(order.payment_status || '').toLowerCase();
+            const orderStatus = String(order.order_status || '').toLowerCase();
+            const previous = observedPayments.get(number);
+            const seenKey = 'kopiai_paid_seen_' + number;
+            const isConfirmedPaid = status === 'paid' && orderStatus !== 'cancelled';
+            const alreadyTracked = activePaymentNumber === number || paymentQueue.includes(number);
+            if (isConfirmedPaid && previous && previous !== 'paid' && !localStorage.getItem(seenKey) && !alreadyTracked) {
+              paymentQueue.push(number);
+            }
+            if (status && previous !== status && !(isConfirmedPaid && paymentQueue.includes(number))) {
+              observedPayments.set(number, status);
+              statusesChanged = true;
+            }
+          });
+          if (statusesChanged) persistObservedPayments();
+          showNextPayment();
+          updateOrdersBadge();
+          renderOrders();
+        } finally {
+          isLoadingOrders = false;
+          if (queuedReloadOrders) {
+            queuedReloadOrders = false;
+            loadOrders();
           }
         }
-
-        const byNumber = new Map();
-        guestResults.filter(Boolean).forEach((o) => byNumber.set(o.order_number, o));
-        accountOrders.forEach((o) => {
-          if (!byNumber.has(o.order_number)) byNumber.set(o.order_number, o);
-        });
-        state.orders = Array.from(byNumber.values()).sort((a, b) =>
-          String(b.created_at || '').localeCompare(String(a.created_at || ''))
-        );
-        updateOrdersBadge();
-        renderOrders();
       }
 
       function setTab(tab) {
@@ -1147,12 +1230,17 @@
             })),
           };
           const res = await api('/web/orders', { method: 'POST', body: JSON.stringify(payload) });
-          if (res.data && res.data.order_number && res.data.receipt_token) {
-            state.guestRefs = [
-              { order_number: res.data.order_number, token: res.data.receipt_token },
-              ...state.guestRefs.filter((x) => x.order_number !== res.data.order_number),
-            ];
-            saveGuestRefs();
+          if (res.data && res.data.order_number) {
+            if (res.data.receipt_token) {
+              state.guestRefs = [
+                { order_number: res.data.order_number, token: res.data.receipt_token },
+                ...state.guestRefs.filter((x) => x.order_number !== res.data.order_number),
+              ];
+              saveGuestRefs();
+            }
+            // Seed initial non-paid status so a quick cashier confirmation or refresh still shows the success dialog once.
+            observedPayments.set(res.data.order_number, String(res.data.payment_status || 'pending').toLowerCase());
+            persistObservedPayments();
           }
           state.cart = [];
           saveCart();
@@ -1194,13 +1282,17 @@
             }),
           });
           saveAuth(res.token, res.user);
+          const verified = await api('/user', { headers: { Authorization: 'Bearer ' + res.token } });
+          const confirmedUser = verified.user || res.user;
+          saveAuth(res.token, confirmedUser);
+          if (routeStaff(confirmedUser)) return;
           closeModal('authOverlay');
           document.getElementById('loginPassword').value = '';
           const welcomeMsg = (res.message && res.message !== 'Login berhasil.')
             ? res.message
-            : ('Selamat datang, ' + (res.user ? res.user.name : 'Pelanggan') + '!');
+            : ('Selamat datang, ' + (confirmedUser ? confirmedUser.name : 'Pelanggan') + '!');
           showAlert(welcomeMsg, false);
-          if (state.activeTab === 'orders') loadOrders();
+          loadOrders();
         } catch (err) {
           showAlert(err.message || 'Login gagal.', true);
         } finally {
@@ -1239,7 +1331,7 @@
       renderAuthHeader();
       updateOrdersBadge();
       renderCartBar();
-      verifySession().then(() => { if (state.activeTab === 'orders') loadOrders(); });
+      verifySession().then(() => loadOrders());
       setInterval(() => {
         if (state.token && document.visibilityState === 'visible') verifySession();
       }, 8000);
@@ -1247,6 +1339,9 @@
         if (state.token && document.visibilityState === 'visible') verifySession();
       });
       loadCatalog();
+      // Continue watching pending payments even when the customer browses the menu.
+      loadOrders();
+      setInterval(() => { if (document.visibilityState === 'visible' && state.activeTab !== 'orders') loadOrders(); }, 6000);
     })();
   </script>
 </body>
