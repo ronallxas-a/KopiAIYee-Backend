@@ -145,7 +145,13 @@
         scroll-behavior: auto !important;
       }
     }
+    :root{--canvas:#f2f0ea;--field:#fff;--sales:#087db5;--hpp:#b86b13;--expense:#bd388b}
+    :root[data-theme="dark"]{color-scheme:dark;--canvas:#181e1b;--ink:#edf2ec;--muted:#afbbb1;--line:#3b4840;--glass:rgba(35,45,39,.92);--field:#25342b;--sales:#60ccff;--hpp:#ffbf66;--expense:#ed8cce}
+    body{background:var(--canvas)}input,select{background:var(--field);color:var(--ink)}button:hover{background:var(--field)}.card,.panel{border-color:var(--line)}
+    select{font:inherit;padding:10px;border:1px solid var(--line);border-radius:9px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0 20px}.toolbar input{width:auto;margin:0}.chart{width:100%;min-width:520px;height:auto}.chart text{fill:var(--muted);font:12px system-ui}.chart .grid{stroke:var(--line);stroke-dasharray:3 5}.chart circle:focus{outline:none;stroke:var(--ink);stroke-width:3}.legend{display:flex;gap:20px;flex-wrap:wrap;font-size:13px;margin:14px 0}.legend span:before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:var(--series)}
+    dialog{background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:18px;max-width:460px;width:calc(100% - 30px);padding:26px}dialog::backdrop{background:#10181188;backdrop-filter:blur(4px)}dialog label{display:block;margin:10px 0}dialog select{width:100%}dialog .error{color:#d6604f} .actions{display:flex;gap:8px}
   </style>
+  <script>document.documentElement.dataset.theme=localStorage.getItem('kopiai_theme')||'light';</script>
 </head>
 <body>
   <header>
@@ -153,7 +159,7 @@
       <div class="brand">Kopi A/I</div>
       <small>Ruang kerja</small>
     </div>
-    <button type="button" id="logout">Keluar</button>
+    <div class="actions"><button type="button" id="theme">Tema gelap / terang</button><button type="button" id="logout">Keluar</button></div>
   </header>
   <div class="layout">
     <nav id="nav" aria-label="Menu dashboard"></nav>
@@ -174,7 +180,7 @@
     (() => {
       'use strict';
       const token = localStorage.getItem('kopiai_web_token');
-      let role = '', active = '', requestId = 0;
+      let role = '', active = '', requestId = 0, currentUser = null;
       const $ = id => document.getElementById(id);
       const money = v => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(v) || 0);
       const escape = v => String(v ?? '—').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -218,6 +224,8 @@
           '</tr></thead><tbody>' + bodyRows + '</tbody></table></div>';
       }
 
+      @include('dashboard_features')
+
       async function load() {
         if (!active) return;
         const seq = ++requestId;
@@ -238,7 +246,10 @@
             '</div><div class="panel"><h2>Tim bertugas</h2>' +
             ((d.on_duty_staff || []).map(p => '<p>' + escape(p.name) + ' · ' + escape(p.role) + '</p>').join('') || '<p class="muted">Belum ada staf dijadwalkan hari ini.</p>') +
             '</div>';
+            html += await salesPanel();
           }
+          if (tab === 'Staf') html = await staffPanel();
+          if (tab === 'Profil') html = '<div class="panel"><h2>Profil akun</h2><p>Nama: '+escape(currentUser.name)+'</p><p>Email: '+escape(currentUser.email)+'</p><p>Telepon: '+escape(currentUser.phone)+'</p><p>Peran: '+escape(currentUser.role)+'</p></div>';
           if (tab === 'Gudang') {
             const rows = (await api('/admin/warehouse-items')).data || [];
             html = table(['Barang', 'Stok', 'Minimum', 'Harga / satuan dasar'], rows.map(r => [
@@ -281,6 +292,7 @@
           }
           if (seq !== requestId) return;
           $('content').innerHTML = html;
+          bindFeatures();
           const search = $('search');
           if (search) {
             search.oninput = () => {
@@ -322,6 +334,7 @@
         }
         try {
           const user = (await api('/user')).user;
+          currentUser = user;
           role = user ? user.role : '';
           if (!['admin', 'supervisor'].includes(role)) {
             location.replace('/order');
@@ -329,8 +342,8 @@
           }
           $('identity').textContent = (user.name || 'Staf') + ' / ' + (role === 'admin' ? 'Admin' : 'Supervisor');
           const tabs = role === 'admin'
-            ? ['Ringkasan', 'Pesanan', 'Gudang', 'Bahan', 'Opname']
-            : ['Bahan', 'Gudang', 'Opname'];
+            ? ['Ringkasan', 'Staf', 'Pesanan', 'Gudang', 'Bahan', 'Opname', 'Profil']
+            : ['Bahan', 'Gudang', 'Opname', 'Profil'];
           tabs.forEach(label => {
             const b = document.createElement('button');
             b.type = 'button';

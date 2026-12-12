@@ -1251,6 +1251,7 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
 
             DB::table('orders')->where('id', $order->id)->update($orderUpdates);
             DB::table('payments')->where('id', $payment->id)->update(['status' => 'paid', 'paid_at' => $now, 'updated_at' => $now]);
+            DB::table('staff_order_events')->insertOrIgnore(['user_id' => $request->user()->id, 'order_id' => $order->id, 'action' => 'paid', 'occurred_at' => $now]);
             $msg = $coinsEarned > 0
                 ? "Pembayaran dikonfirmasi. Pesanan dapat diproses dan pelanggan menerima +{$coinsEarned} koin."
                 : 'Pembayaran dikonfirmasi. Pesanan dapat diproses.';
@@ -1298,7 +1299,7 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
     });
     Route::post('/staff/orders/{orderNumber}/complete', function (Request $request, string $orderNumber) use ($denyUnlessRole) {
         if ($deny = $denyUnlessRole($request, ['barista', 'chef', 'admin'])) return $deny;
-        return DB::transaction(function () use ($orderNumber) {
+        return DB::transaction(function () use ($orderNumber, $request) {
             $order = DB::table('orders')->where('order_number', $orderNumber)->lockForUpdate()->first();
             if (!$order) return response()->json(['success' => false, 'message' => 'Pesanan tidak ditemukan.'], 404);
             if ($order->order_status === 'cancelled' || $order->payment_status === 'cancelled') {
@@ -1314,6 +1315,7 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
                 'order_status' => 'completed',
                 'updated_at' => now('Asia/Jakarta'),
             ]);
+            DB::table('staff_order_events')->insertOrIgnore(['user_id' => $request->user()->id, 'order_id' => $order->id, 'action' => 'completed', 'occurred_at' => now('Asia/Jakarta')]);
             return response()->json(['success' => true, 'message' => 'Pesanan selesai diracik dan siap diantar ke pelanggan.']);
         });
     });
@@ -1347,9 +1349,9 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
         $recognizedAt = 'COALESCE(p.recognized_at, o.created_at)';
         $paid = DB::table('orders as o')->joinSub($paidPaymentTimes, 'p', fn ($join) => $join->on('p.order_id', '=', 'o.id'))
             ->where('o.payment_status', 'paid')->where('o.order_status', '<>', 'cancelled');
-        $onDutyStaff = DB::table('staff_shifts as sh')
+        $onDutyStaff = DB::table('work_sessions as sh')
             ->join('users as u', 'u.id', '=', 'sh.user_id')
-            ->where('sh.shift_date', $todayDate)
+            ->whereNull('sh.ended_at')
             ->whereIn('u.role', $staffRoles)
             ->orderBy('u.role')->orderBy('u.name')
             ->get(['u.id', 'u.name', 'u.role']);
@@ -1513,8 +1515,8 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
         if ($deny = $denyUnlessRole($request, ['admin'])) return $deny;
         $todayDate = now('Asia/Jakarta')->toDateString();
         $rows = DB::table('users as u')
-            ->leftJoin('staff_shifts as sh', function ($join) use ($todayDate) {
-                $join->on('sh.user_id', '=', 'u.id')->where('sh.shift_date', '=', $todayDate);
+            ->leftJoin('work_sessions as sh', function ($join) {
+                $join->on('sh.user_id', '=', 'u.id')->whereNull('sh.ended_at');
             })
             ->whereIn('u.role', ['cashier', 'waiter', 'barista', 'chef', 'supervisor'])
             ->orderBy('u.role')->orderBy('u.name')
@@ -1542,24 +1544,11 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
 
     // Admin menandai karyawan yang bertugas pada tanggal hari ini.
     Route::post('/admin/staff/{staffId}/duty', function (Request $request, int $staffId) use ($denyUnlessRole) {
-        if ($deny = $denyUnlessRole($request, ['admin'])) return $deny;
-        $data = $request->validate(['is_working' => ['required', 'boolean']]);
-        $staff = DB::table('users')->where('id', $staffId)
-            ->whereIn('role', ['cashier', 'waiter', 'barista', 'chef', 'supervisor'])->first(['id']);
-        if (!$staff) return response()->json(['success' => false, 'message' => 'Akun karyawan tidak ditemukan.'], 404);
-        $todayDate = now('Asia/Jakarta')->toDateString();
-        if ((bool) $data['is_working']) {
-            DB::table('staff_shifts')->updateOrInsert(
-                ['user_id' => $staffId, 'shift_date' => $todayDate],
-                ['assigned_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]
-            );
-            $message = 'Karyawan ditandai bertugas hari ini.';
-        } else {
-            DB::table('staff_shifts')->where('user_id', $staffId)->where('shift_date', $todayDate)->delete();
-            $message = 'Karyawan dihapus dari jadwal bertugas hari ini.';
-        }
-        return response()->json(['success' => true, 'message' => $message]);
+        return app(\App\Http\Controllers\WorkforceController::class)->duty($request, $staffId);
     });
+
+    Route::get('/admin/staff-report', [\App\Http\Controllers\WorkforceController::class, 'report']);
+    Route::post('/admin/staff/{staffId}/password', [\App\Http\Controllers\WorkforceController::class, 'password'])->middleware('throttle:10,1');
 
     Route::get('/admin/stock-movements', function (Request $request) use ($denyUnlessRole) {
         if ($deny = $denyUnlessRole($request, ['admin'])) return $deny;

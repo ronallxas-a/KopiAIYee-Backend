@@ -168,11 +168,13 @@ class InventoryOrderProcessingTest extends TestCase
     {
         parent::setUp();
         $this->createIsolatedInventorySchema();
+        (require database_path('migrations/2026_12_12_100000_create_workforce_tracking.php'))->up();
     }
 
     public function test_payment_deducts_recipe_stock_once_and_saves_hpp_snapshot(): void
     {
         $cashier = $this->cashier();
+        DB::table('work_sessions')->insert(['user_id' => $cashier->id, 'assigned_by' => $cashier->id, 'started_at' => now('Asia/Jakarta')->subHour()]);
         $ingredientId = $this->ingredient(stock: 10, cost: 2500, costVerified: true);
         $this->menuWithRecipe($ingredientId, quantityPerServing: 0.3);
         $this->pendingOrder(quantity: 2);
@@ -192,6 +194,9 @@ class InventoryOrderProcessingTest extends TestCase
         self::assertEqualsWithDelta(9.4, (float) DB::table('ingredients')->where('id', $ingredientId)->value('current_stock'), 0.001);
         self::assertCount(1, DB::table('ingredient_stock_movements')->get());
         self::assertNotNull($cashier->id);
+        self::assertSame(1, DB::table('staff_order_events')->where('action', 'paid')->count());
+        Sanctum::actingAs($this->user('admin', 'report-admin@example.test'));
+        $this->getJson('/api/admin/staff-report')->assertOk()->assertJsonPath('data.0.orders_served', 1);
     }
 
     public function test_payment_confirmation_preserves_older_failed_payment_attempts(): void

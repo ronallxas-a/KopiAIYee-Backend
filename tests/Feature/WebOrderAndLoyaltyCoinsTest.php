@@ -16,6 +16,7 @@ class WebOrderAndLoyaltyCoinsTest extends TestCase
     {
         parent::setUp();
         $this->createSchema();
+        (require database_path('migrations/2026_12_12_100000_create_workforce_tracking.php'))->up();
     }
 
     public function test_web_routes_render_ordering_and_qr_pages(): void
@@ -24,6 +25,49 @@ class WebOrderAndLoyaltyCoinsTest extends TestCase
         $this->get('/order?table=4')->assertOk()->assertSee('Harga Normal Web');
         $this->get('/dashboard')->assertOk()->assertSee('Ruang kerja');
         $this->get('/qr?table=4')->assertOk()->assertSee('QR Code Pesanan Web');
+    }
+
+    public function test_admin_password_reset_revokes_worker_tokens_and_denies_supervisor(): void
+    {
+        $admin = $this->user('admin', 'reset-admin@example.test');
+        $staff = $this->user('cashier', 'reset-worker@example.test');
+        $supervisor = $this->user('supervisor', 'reset-supervisor@example.test');
+        $staff->createToken('old-device');
+        Sanctum::actingAs($supervisor);
+        $this->postJson('/api/admin/staff/'.$staff->id.'/password', ['password' => 'NewPassword123', 'password_confirmation' => 'NewPassword123'])->assertForbidden();
+        Sanctum::actingAs($admin);
+        $this->postJson('/api/admin/staff/'.$staff->id.'/password', ['password' => 'NewPassword123', 'password_confirmation' => 'wrong'])->assertUnprocessable();
+        $this->postJson('/api/admin/staff/'.$staff->id.'/password', ['password' => 'NewPassword123', 'password_confirmation' => 'NewPassword123'])->assertOk();
+        self::assertTrue(Hash::check('NewPassword123', $staff->fresh()->password_hash));
+        self::assertSame(0, $staff->tokens()->count());
+        $this->postJson('/api/admin/staff/'.$admin->id.'/password', ['password' => 'NewPassword123', 'password_confirmation' => 'NewPassword123'])->assertNotFound();
+    }
+
+    public function test_duty_retries_do_not_duplicate_sessions_and_end_preserves_history(): void
+    {
+        $admin = $this->user('admin', 'duty-admin@example.test');
+        $staff = $this->user('cashier', 'duty-worker@example.test');
+        Sanctum::actingAs($admin);
+        $url = '/api/admin/staff/'.$staff->id.'/duty';
+        $this->postJson($url, ['is_working' => true])->assertOk();
+        $this->postJson($url, ['is_working' => true])->assertOk();
+        self::assertSame(1, DB::table('work_sessions')->count());
+        $this->postJson($url, ['is_working' => false])->assertOk();
+        self::assertNotNull(DB::table('work_sessions')->value('ended_at'));
+        $this->postJson($url, ['is_working' => true])->assertOk();
+        self::assertSame(2, DB::table('work_sessions')->count());
+        self::assertSame(1, DB::table('work_sessions')->whereNull('ended_at')->count());
+    }
+
+    public function test_work_report_clips_sessions_to_selected_day(): void
+    {
+        $admin = $this->user('admin', 'hours-admin@example.test');
+        $staff = $this->user('cashier', 'hours-worker@example.test');
+        DB::table('work_sessions')->insert(['user_id' => $staff->id, 'assigned_by' => $admin->id, 'started_at' => '2026-01-01 22:00:00', 'ended_at' => '2026-01-02 02:00:00']);
+        Sanctum::actingAs($staff);
+        $this->getJson('/api/admin/staff-report?date=2026-01-02')->assertForbidden();
+        Sanctum::actingAs($admin);
+        $this->getJson('/api/admin/staff-report?date=2026-01-02')->assertOk()->assertJsonPath('data.0.hours', 2)->assertJsonPath('data.0.orders_served', 0);
     }
 
     public function test_dashboard_role_permissions_block_supervisor_from_admin_data_and_reject_guests(): void
@@ -579,6 +623,7 @@ class WebOrderAndLoyaltyCoinsTest extends TestCase
         Schema::create('staff_shifts', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('user_id');
+            $table->unsignedBigInteger('assigned_by')->nullable();
             $table->date('shift_date');
             $table->timestamps();
         });
