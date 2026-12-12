@@ -1394,6 +1394,16 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
 
     Route::post('/admin/menu-images', fn (Request $request) => $handleMenuImageUpload($request));
 
+    // Management values must not be replaced by customer-channel discounts or recipe availability.
+    Route::get('/admin/menu-items', function (Request $request) use ($denyUnlessRole) {
+        if ($deny = $denyUnlessRole($request, ['admin', 'supervisor'])) return $deny;
+        $rows = DB::table('menu_items as m')->join('categories as c', 'c.id', '=', 'm.category_id')
+            ->whereNull('m.deleted_at')->orderBy('c.sort_order')->orderBy('m.name')
+            ->get(['m.id', 'm.category_id', 'c.name as category_name', 'm.name', 'm.description',
+                'm.price', 'm.discount_percent', 'm.is_available', 'm.recipe_status']);
+        return response()->json(['success' => true, 'data' => $rows]);
+    });
+
     Route::post('/admin/menu-items', fn (Request $request) => $createAdminMenuItem($request));
 
     Route::patch('/admin/menu-items/{menuId}', fn (Request $request, int $menuId) => $updateAdminMenuItem($request, $menuId));
@@ -1569,21 +1579,22 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
         $now = $request->filled('date')
             ? \Carbon\Carbon::createFromFormat('!Y-m-d', $request->query('date'), 'Asia/Jakarta')
             : now('Asia/Jakarta');
+        $isSqlite = DB::getDriverName() === 'sqlite';
         if ($period === 'daily') {
             $start = $now->copy()->startOfDay(); $end = $now->copy()->endOfDay();
-            $bucketExpr = 'HOUR(created_at)';
+            $bucketExpr = $isSqlite ? "CAST(strftime('%H', created_at) AS INTEGER)" : 'HOUR(created_at)';
             $labels = array_map(fn ($hour) => sprintf('%02d:00', $hour), range(0, 23));
         } elseif ($period === 'weekly') {
             $start = $now->copy()->startOfWeek(); $end = $now->copy()->endOfWeek();
-            $bucketExpr = 'WEEKDAY(created_at)';
+            $bucketExpr = $isSqlite ? "((CAST(strftime('%w', created_at) AS INTEGER) + 6) % 7)" : 'WEEKDAY(created_at)';
             $labels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
         } elseif ($period === 'monthly') {
             $start = $now->copy()->startOfMonth(); $end = $now->copy()->endOfMonth();
-            $bucketExpr = '(DAYOFMONTH(created_at) - 1)';
+            $bucketExpr = $isSqlite ? "(CAST(strftime('%d', created_at) AS INTEGER) - 1)" : '(DAYOFMONTH(created_at) - 1)';
             $labels = array_map('strval', range(1, $now->daysInMonth));
         } else {
             $start = $now->copy()->startOfYear(); $end = $now->copy()->endOfYear();
-            $bucketExpr = '(MONTH(created_at) - 1)';
+            $bucketExpr = $isSqlite ? "(CAST(strftime('%m', created_at) AS INTEGER) - 1)" : '(MONTH(created_at) - 1)';
             $labels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
         }
         // Aggregate paid attempts to one recognized payment time per order to prevent duplicate totals.

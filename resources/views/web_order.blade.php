@@ -3,166 +3,387 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#211812">
+  <meta name="theme-color" content="#F5E6D3">
   <title>Kopi A/I — Pesan Lewat Web</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --canvas: #F7F4F0;
-      --paper: #FFF9F2;
+      --canvas: #F6E9D9;
+      --shell: rgba(255, 250, 244, 0.90);
+      --sidebar: rgba(255, 245, 234, 0.95);
+      --paper: #FFFBF6;
       --card: #FFFFFF;
-      --sand: #EFE3D3;
-      --cream: #F1E4D2;
-      --border: #E4D5C5;
-      --ink: #211812;
-      --brown: #59351F;
-      --caramel: #A8794E;
-      --gold: #C4925E;
-      --peach: #E7C99F;
-      --muted: #806B5E;
-      --green: #2E7D32;
-      --green-soft: #E8F5E9;
-      --orange: #E65100;
-      --orange-soft: #FFF3E0;
-      --blue: #1565C0;
-      --blue-soft: #E3F2FD;
-      --red: #C62828;
-      --red-soft: #FFEBEE;
+      --sand: #F4E6D6;
+      --cream: #F9EFE3;
+      --border: #EADACA;
+      --ink: #241911;
+      --brown: #8B5733;
+      --brown-deep: #6E4223;
+      --caramel: #C86A28;
+      --caramel-soft: #FDEBD9;
+      --gold: #D98A42;
+      --peach: #F4D2B0;
+      --muted: #6E5A4C;
+      --green: #1E6B3A;
+      --green-soft: #E5F5EB;
+      --orange: #A64708;
+      --orange-soft: #FFF1E3;
+      --blue: #1558B0;
+      --blue-soft: #E6F0FD;
+      --red: #B92626;
+      --red-soft: #FEECEC;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    ::selection { background: var(--caramel-soft); color: var(--ink); }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--canvas);
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background:
+        linear-gradient(180deg, rgba(250, 241, 230, 0.36), rgba(244, 229, 211, 0.46)),
+        url('/images/menu-coffee-bg.jpg') repeat;
+      background-size: auto, 380px auto;
+      background-attachment: fixed;
       color: var(--ink);
       min-height: 100vh;
-      padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+      padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+      font-variant-numeric: tabular-nums;
+      caret-color: var(--caramel);
     }
+    /* Mobile & Tablet Topbar */
     .topbar {
       position: sticky; top: 0; z-index: 30;
-      background: var(--ink); color: var(--paper);
-      padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px;
-      border-bottom: 1px solid rgba(196, 146, 94, 0.25);
+      background: rgba(255, 249, 242, 0.93);
+      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+      color: var(--ink);
+      padding: calc(11px + env(safe-area-inset-top, 0px)) 16px 11px;
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 4px 16px rgba(74, 43, 19, 0.06);
     }
     .topbar-inner {
-      max-width: 960px; margin: 0 auto;
+      max-width: 1020px; margin: 0 auto;
       display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
     }
+    .brand-row { display: flex; align-items: center; gap: 9px; }
+    .brand-mark {
+      width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0;
+      background: linear-gradient(135deg, #E28743 0%, #B85A1E 100%);
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 12px rgba(184, 90, 30, 0.28);
+    }
     .brand-title {
-      font-family: Georgia, "Times New Roman", serif;
-      font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: var(--paper);
+      font-size: 17px; font-weight: 800; letter-spacing: -0.025em; color: var(--ink);
     }
-    .brand-sub { font-size: 11px; color: #D6C2AF; display: flex; align-items: center; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
+    .brand-sub { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-top: 1px; flex-wrap: wrap; }
     .table-tag {
-      background: rgba(196, 146, 94, 0.25); color: var(--peach); border: 1px solid rgba(196, 146, 94, 0.5);
-      padding: 1px 8px; border-radius: 999px; font-weight: 700; font-size: 10px;
+      background: var(--caramel-soft); color: var(--orange); border: 1px solid rgba(200, 106, 40, 0.35);
+      padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 10px;
     }
-    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .top-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
     .pill-btn {
-      border: 1px solid rgba(231, 201, 159, 0.35); background: rgba(255, 255, 255, 0.08);
-      color: var(--paper); padding: 7px 12px; border-radius: 999px;
+      border: 1px solid var(--border); background: #fff;
+      color: var(--ink); padding: 7px 12px; border-radius: 999px;
       font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+      font-family: inherit;
     }
-    .pill-btn.user-pill { max-width: 118px; overflow: hidden; text-overflow: ellipsis; cursor: default; }
-    .pill-btn.gold { background: var(--gold); color: var(--ink); border-color: var(--gold); }
-    .container { max-width: 960px; margin: 0 auto; padding: 14px 14px 20px; }
+    .pill-btn:hover { background: var(--cream); }
+    .pill-btn.user-pill { max-width: 118px; overflow: hidden; text-overflow: ellipsis; cursor: default; background: var(--cream); }
+    .pill-btn.gold { background: var(--caramel); color: #fff; border-color: var(--caramel); }
+    .pill-btn.gold:hover { background: #B25B1E; }
+
+    /* Workspace Shell — transparent center so coffee doodle background stays visible around cards */
+    .page-frame { max-width: 1280px; margin: 0 auto; padding: 14px 12px 24px; }
+    .workspace-shell {
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      overflow: visible;
+    }
+    .side-nav { display: none; }
+    .cart-aside { display: none; }
+    .container { padding: 4px 2px 20px; min-width: 0; }
+
     .app-banner {
-      background: linear-gradient(135deg, #2B1C13 0%, #4A2C19 100%);
-      color: var(--paper); border-radius: 18px; padding: 14px 16px;
-      border: 1px solid rgba(196, 146, 94, 0.45); margin-bottom: 14px;
-      display: flex; align-items: flex-start; gap: 12px;
+      background: linear-gradient(135deg, #FFF5E8 0%, #FDEBD6 100%);
+      color: var(--ink); border-radius: 16px; padding: 12px 14px;
+      border: 1px solid rgba(200, 106, 40, 0.24); margin-bottom: 14px;
+      display: flex; align-items: flex-start; gap: 11px;
     }
     .app-banner-icon {
-      width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0;
-      background: rgba(196, 146, 94, 0.22); border: 1px solid rgba(196, 146, 94, 0.5);
-      display: flex; align-items: center; justify-content: center; font-size: 18px;
+      width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+      background: #fff; border: 1px solid rgba(200, 106, 40, 0.25); color: var(--caramel);
+      display: flex; align-items: center; justify-content: center;
     }
-    .app-banner h2 { font-family: Georgia, serif; font-size: 15px; color: var(--peach); margin-bottom: 3px; }
-    .app-banner p { font-size: 12px; line-height: 1.45; color: #EFE3D3; }
+    .app-banner h2 { font-size: 13px; font-weight: 800; color: var(--brown-deep); margin-bottom: 2px; }
+    .app-banner p { font-size: 12px; line-height: 1.45; color: var(--muted); }
     .tabs {
       display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-      background: var(--cream); padding: 4px; border-radius: 14px; margin-bottom: 14px;
+      background: rgba(255, 255, 255, 0.85); padding: 4px; border-radius: 14px; margin-bottom: 14px;
       border: 1px solid var(--border);
     }
     .tab-btn {
       border: none; background: transparent; color: var(--muted);
-      padding: 10px; border-radius: 11px; font-size: 13px; font-weight: 700; cursor: pointer;
+      padding: 10px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit;
     }
-    .tab-btn.active { background: var(--card); color: var(--brown); box-shadow: 0 2px 6px rgba(33, 24, 18, 0.08); }
+    .tab-btn.active { background: var(--caramel); color: #fff; box-shadow: 0 4px 12px rgba(200, 106, 40, 0.25); }
     .alert {
       border-radius: 14px; padding: 11px 14px; margin-bottom: 12px; font-size: 13px;
       font-weight: 600; display: none; align-items: center; justify-content: space-between; gap: 10px;
     }
     .alert.show { display: flex; }
-    .alert.ok { background: var(--green-soft); color: var(--green); border: 1px solid rgba(46, 125, 50, 0.25); }
-    .alert.err { background: var(--red-soft); color: var(--red); border: 1px solid rgba(198, 40, 40, 0.25); }
+    .alert.ok { background: var(--green-soft); color: var(--green); border: 1px solid rgba(30, 107, 58, 0.25); }
+    .alert.err { background: var(--red-soft); color: var(--red); border: 1px solid rgba(185, 38, 38, 0.25); }
     .alert button { border: none; background: transparent; color: inherit; font-weight: 800; cursor: pointer; font-size: 12px; }
-    .search-box {
-      width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border);
-      background: var(--paper); color: var(--ink); font-size: 14px; outline: none; margin-bottom: 10px;
+
+    /* Search + Heading + Category Pills */
+    .search-bar-wrap { position: relative; margin-bottom: 14px; }
+    .search-bar-wrap svg {
+      position: absolute; left: 15px; top: 50%; transform: translateY(-50%);
+      width: 17px; height: 17px; color: var(--muted); pointer-events: none;
     }
-    .search-box:focus { border-color: var(--brown); }
+    .search-box {
+      width: 100%; padding: 12px 16px 12px 42px; border-radius: 999px; border: 1px solid var(--border);
+      background: #fff; color: var(--ink); font-size: 14px; outline: none; font-family: inherit;
+      box-shadow: 0 4px 12px rgba(95, 58, 28, 0.05);
+    }
+    .search-box::placeholder { color: #8A7464; }
+    .search-box:focus { border-color: var(--caramel); box-shadow: 0 0 0 3px rgba(200, 106, 40, 0.14); }
+    .stage-heading {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin: 4px 0 12px; flex-wrap: wrap;
+    }
+    .stage-heading h1 {
+      font-size: 24px; font-weight: 800; letter-spacing: -0.03em; color: var(--ink);
+      text-shadow: 0 1px 12px rgba(255, 250, 244, 0.92);
+    }
+    .stage-count {
+      font-size: 12px; font-weight: 700; color: var(--brown-deep);
+      background: rgba(255, 255, 255, 0.86); border: 1px solid var(--border);
+      padding: 4px 11px; border-radius: 999px;
+    }
     .cat-row {
-      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px;
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px;
       scrollbar-width: none;
     }
     .cat-row::-webkit-scrollbar { display: none; }
     .chip {
-      border: 1px solid var(--border); background: var(--paper); color: var(--ink);
-      padding: 8px 13px; border-radius: 12px; font-size: 12px; font-weight: 700;
-      white-space: nowrap; cursor: pointer;
+      border: 1px solid var(--border); background: #fff; color: var(--ink);
+      padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      white-space: nowrap; cursor: pointer; font-family: inherit;
     }
-    .chip.active { background: var(--brown); color: #fff; border-color: var(--brown); }
+    .chip:hover { border-color: var(--caramel); background: var(--paper); }
+    .chip.active {
+      background: var(--caramel); color: #fff; border-color: var(--caramel);
+      box-shadow: 0 4px 12px rgba(200, 106, 40, 0.28);
+    }
+
+    /* Purr'Coffee Menu Cards */
     .menu-grid {
-      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px;
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
     }
-    @media (min-width: 720px) { .menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (min-width: 700px) { .menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; } }
     .menu-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+      background: rgba(255, 255, 255, 0.96); border: 1px solid rgba(255, 255, 255, 0.95); border-radius: 20px;
       overflow: hidden; display: flex; flex-direction: column;
+      box-shadow: 0 10px 26px rgba(74, 44, 21, 0.11);
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
     }
+    .menu-card:hover { transform: translateY(-3px); box-shadow: 0 16px 34px rgba(74, 44, 21, 0.16); }
+    .menu-thumb-pad { padding: 9px 9px 0; }
     .menu-thumb {
-      aspect-ratio: 1 / 1; background: var(--sand); position: relative; overflow: hidden;
+      aspect-ratio: 4 / 3; background: #ECE5DC; border-radius: 14px; position: relative; overflow: hidden;
       display: flex; align-items: center; justify-content: center;
     }
     .menu-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .menu-placeholder { font-size: 36px; opacity: 0.7; }
+    .menu-placeholder { color: var(--brown); opacity: 0.5; display: flex; align-items: center; justify-content: center; }
     .sold-badge {
       position: absolute; top: 8px; right: 8px; background: var(--red); color: #fff;
       font-size: 10px; font-weight: 800; padding: 4px 8px; border-radius: 999px;
     }
-    .menu-body { padding: 11px; display: flex; flex-direction: column; flex: 1; }
-    .menu-cat { font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-    .menu-name { font-size: 14px; font-weight: 800; color: var(--ink); margin-top: 3px; line-height: 1.25; }
+    .menu-body { padding: 11px 12px 12px; display: flex; flex-direction: column; flex: 1; }
+    .menu-head-row {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+    }
+    .menu-name { font-size: 13.5px; font-weight: 800; color: var(--ink); line-height: 1.25; }
+    .menu-price { font-size: 12.5px; font-weight: 800; color: var(--brown-deep); white-space: nowrap; flex-shrink: 0; }
     .menu-desc {
-      font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.35;
+      font-size: 11px; color: var(--muted); margin-top: 5px; line-height: 1.4;
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     }
-    .menu-price { font-size: 15px; font-weight: 900; color: var(--brown); margin-top: 8px; }
+    .menu-meta-pills {
+      display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px;
+    }
+    .meta-pill {
+      font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+      background: var(--cream); color: var(--brown-deep); border: 1px solid var(--border);
+    }
+    .meta-pill.low { background: var(--red-soft); color: var(--red); border-color: rgba(185, 38, 38, 0.25); }
     .menu-foot {
-      margin-top: auto; padding-top: 9px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      margin-top: auto; padding-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
     .stock-txt { font-size: 11px; color: var(--muted); font-weight: 600; }
     .stock-txt.low { color: var(--red); }
     .add-btn {
-      border: none; background: var(--brown); color: #fff; border-radius: 11px;
-      padding: 8px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+      border: none; background: var(--brown); color: #fff; border-radius: 999px;
+      padding: 8px 14px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit;
+      white-space: nowrap;
     }
+    .add-btn:hover { background: var(--brown-deep); }
     .add-btn:disabled { background: var(--red-soft); color: var(--red); cursor: not-allowed; }
+
+    /* Desktop 3-column Purr'Coffee Frame */
+    @media (min-width: 1080px) {
+      body { padding-bottom: 24px; }
+      .topbar { display: none; }
+      .tabs { display: none; }
+      .app-banner { display: none; }
+      .cart-bar { display: none !important; }
+      .page-frame { padding: 24px 22px; }
+      .workspace-shell {
+        display: grid;
+        grid-template-columns: 215px minmax(0, 1fr) 304px;
+        gap: 18px;
+        min-height: calc(100vh - 48px);
+        align-items: start;
+      }
+      .side-nav {
+        display: flex; flex-direction: column; gap: 6px;
+        background: rgba(255, 249, 242, 0.92);
+        -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.92);
+        border-radius: 22px;
+        box-shadow: 0 14px 36px rgba(74, 44, 21, 0.11);
+        padding: 22px 14px 18px;
+        position: sticky; top: 24px; min-height: calc(100vh - 48px);
+      }
+      .side-brand { padding: 0 8px 18px; border-bottom: 1px solid rgba(234, 218, 202, 0.7); margin-bottom: 10px; }
+      .side-btn {
+        border: 1px solid transparent; background: transparent; color: var(--muted);
+        border-radius: 12px; padding: 11px 12px; font-size: 13px; font-weight: 700;
+        display: flex; align-items: center; gap: 10px; cursor: pointer; text-align: left;
+        font-family: inherit; width: 100%;
+      }
+      .side-btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+      .side-btn:hover { background: rgba(255, 255, 255, 0.75); color: var(--ink); }
+      .side-btn.active {
+        background: var(--caramel-soft); color: var(--brown-deep);
+        border-color: rgba(200, 106, 40, 0.25);
+      }
+      .side-btn.active svg { color: var(--caramel); }
+      .side-badge {
+        margin-left: auto; background: var(--caramel); color: #fff;
+        font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+      }
+      .side-note {
+        margin-top: auto; background: #fff; border: 1px solid var(--border);
+        border-radius: 14px; padding: 12px; font-size: 11px; line-height: 1.5; color: var(--muted);
+      }
+      .side-note strong { color: var(--brown-deep); display: block; margin-bottom: 3px; font-size: 12px; }
+      .side-auth {
+        margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(234, 218, 202, 0.7);
+        display: flex; flex-direction: column; gap: 7px;
+      }
+      .side-user-chip {
+        display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px;
+        background: #fff; border: 1px solid var(--border); font-size: 12px; font-weight: 700; color: var(--ink);
+      }
+      .side-user-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .side-avatar {
+        width: 26px; height: 26px; border-radius: 999px; background: var(--caramel-soft);
+        color: var(--brown-deep); display: flex; align-items: center; justify-content: center;
+        font-size: 11px; font-weight: 800; flex-shrink: 0;
+      }
+      .container { padding: 4px 2px 26px; }
+      .menu-grid { grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 15px; }
+
+      /* Right Cart Summary Aside */
+      .cart-aside {
+        display: flex; flex-direction: column;
+        background: rgba(255, 252, 248, 0.94);
+        -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.92);
+        border-radius: 22px;
+        box-shadow: 0 14px 36px rgba(74, 44, 21, 0.11);
+        padding: 22px 18px 20px;
+        position: sticky; top: 24px; min-height: calc(100vh - 48px);
+      }
+      .cart-aside h2 { font-size: 18px; font-weight: 800; color: var(--ink); margin-bottom: 14px; letter-spacing: -0.02em; }
+      .service-seg {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+        background: var(--cream); border: 1px solid var(--border); padding: 4px; border-radius: 14px; margin-bottom: 16px;
+      }
+      .service-seg button {
+        border: none; background: transparent; color: var(--muted); border-radius: 10px;
+        padding: 9px 6px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit;
+        display: flex; flex-direction: column; align-items: center; gap: 4px;
+      }
+      .service-seg button svg { width: 16px; height: 16px; pointer-events: none; }
+      .service-seg button span { pointer-events: none; }
+      .service-seg button:active, .aside-qty button:active { transform: none; }
+      .service-seg button.active {
+        background: var(--caramel-soft); color: var(--brown-deep);
+        box-shadow: 0 2px 6px rgba(139, 87, 51, 0.12);
+      }
+      .aside-items { display: flex; flex-direction: column; gap: 10px; flex: 1; overflow-y: auto; max-height: 48vh; padding-right: 2px; }
+      .aside-item {
+        display: flex; align-items: center; gap: 10px;
+        background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 9px;
+      }
+      .aside-thumb {
+        width: 46px; height: 46px; border-radius: 11px; background: #ECE5DC; overflow: hidden;
+        flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--brown);
+      }
+      .aside-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .aside-info { min-width: 0; flex: 1; }
+      .aside-name { font-size: 12px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .aside-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+      .aside-qty { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+      .aside-qty button {
+        width: 24px; height: 24px; border-radius: 8px; border: 1px solid var(--border);
+        background: var(--cream); color: var(--ink); font-weight: 800; font-size: 13px; cursor: pointer;
+      }
+      .aside-qty strong { font-size: 12px; min-width: 14px; text-align: center; }
+      .aside-empty {
+        text-align: center; padding: 28px 12px; color: var(--muted); font-size: 12px; line-height: 1.5;
+        border: 1px dashed var(--border); border-radius: 16px; background: var(--paper);
+      }
+      .aside-totals {
+        margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
+        display: flex; flex-direction: column; gap: 7px; font-size: 12px;
+      }
+      .aside-totals .row { display: flex; justify-content: space-between; color: var(--muted); }
+      .aside-totals .row.grand {
+        margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--border);
+        font-size: 15px; font-weight: 800; color: var(--ink);
+      }
+      .aside-totals .row.grand strong { color: var(--brown-deep); font-size: 17px; }
+      .aside-cta {
+        margin-top: 14px; width: 100%; border: none; border-radius: 999px;
+        background: var(--brown); color: #fff; padding: 13px 16px; font-size: 13px; font-weight: 800;
+        cursor: pointer; font-family: inherit; box-shadow: 0 8px 20px rgba(139, 87, 51, 0.25);
+      }
+      .aside-cta:hover { background: var(--brown-deep); }
+      .aside-cta:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+    }
+
     .cart-bar {
       position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
       max-width: 936px; margin: 0 auto; z-index: 25;
-      background: var(--brown); color: #fff; border-radius: 16px; padding: 14px 16px;
+      background: var(--brown); color: #fff; border-radius: 999px; padding: 14px 20px;
       display: none; align-items: center; justify-content: space-between; gap: 10px;
-      box-shadow: 0 10px 26px rgba(33, 24, 18, 0.28); cursor: pointer; border: none; width: calc(100% - 24px);
+      box-shadow: 0 12px 28px rgba(74, 43, 19, 0.30); cursor: pointer; border: none; width: calc(100% - 24px);
+      font-family: inherit; font-weight: 700;
     }
     .cart-bar.show { display: flex; }
     .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
-      padding: 15px; margin-bottom: 12px;
+      background: #fff; border: 1px solid var(--border); border-radius: 20px;
+      padding: 16px; margin-bottom: 12px; box-shadow: 0 6px 18px rgba(95, 58, 28, 0.06);
     }
     .order-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-    .order-no { font-size: 16px; font-weight: 900; color: var(--brown); }
+    .order-no { font-size: 16px; font-weight: 800; color: var(--brown-deep); }
     .status-pill {
-      font-size: 10px; font-weight: 800; padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+      font-size: 10px; font-weight: 800; padding: 4px 10px; border-radius: 999px; white-space: nowrap;
     }
     .st-pending { background: var(--orange-soft); color: var(--orange); }
     .st-blue { background: var(--blue-soft); color: var(--blue); }
@@ -171,103 +392,130 @@
     .divider { height: 1px; background: var(--border); margin: 10px 0; }
     .line-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px 0; }
     .empty-state {
-      text-align: center; background: var(--card); border: 1px solid var(--border);
-      border-radius: 18px; padding: 28px 18px; color: var(--muted); font-size: 13px;
+      text-align: center; background: #fff; border: 1px solid var(--border);
+      border-radius: 20px; padding: 28px 18px; color: var(--muted); font-size: 13px;
     }
     .proof-box {
       margin-top: 10px; border-radius: 14px; padding: 12px; font-size: 12px; line-height: 1.5;
       border: 1px solid var(--border); background: var(--paper);
     }
-    .proof-box.warn { background: var(--orange-soft); border-color: rgba(230, 81, 0, 0.25); color: #7C2D00; }
-    .proof-box.info { background: var(--blue-soft); border-color: rgba(21, 101, 192, 0.25); color: #0D47A1; }
-    .proof-box.ok { background: var(--green-soft); border-color: rgba(46, 125, 50, 0.25); color: #1B5E20; }
+    .proof-box.warn { background: var(--orange-soft); border-color: rgba(200, 106, 40, 0.28); color: #7C2D00; }
+    .proof-box.info { background: var(--blue-soft); border-color: rgba(21, 88, 176, 0.25); color: #0D47A1; }
+    .proof-box.ok { background: var(--green-soft); border-color: rgba(30, 107, 58, 0.25); color: #1B5E20; }
     .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
     .sec-btn {
-      flex: 1; min-width: 130px; border: 1.5px solid var(--brown); background: #fff; color: var(--brown);
-      border-radius: 12px; padding: 10px 12px; font-size: 12px; font-weight: 800; cursor: pointer;
-      text-align: center; text-decoration: none; display: inline-block;
+      flex: 1; min-width: 130px; border: 1.5px solid var(--brown); background: #fff; color: var(--brown-deep);
+      border-radius: 999px; padding: 10px 14px; font-size: 12px; font-weight: 800; cursor: pointer;
+      text-align: center; text-decoration: none; display: inline-block; font-family: inherit;
     }
     .sec-btn.fill { background: var(--brown); color: #fff; }
     .sec-btn.green { background: var(--green); border-color: var(--green); color: #fff; }
-    .sec-btn.small { flex: 0 0 auto; min-width: auto; padding: 7px 10px; font-size: 11px; }
+    .sec-btn.small { flex: 0 0 auto; min-width: auto; padding: 7px 12px; font-size: 11px; }
+
     /* Modals / Bottom Sheets */
     .overlay {
-      position: fixed; inset: 0; z-index: 50; background: rgba(22, 14, 9, 0.58);
+      position: fixed; inset: 0; z-index: 50; background: rgba(28, 17, 9, 0.56);
       display: none; align-items: flex-end; justify-content: center; padding: 0;
     }
     @media (min-width: 640px) { .overlay { align-items: center; padding: 16px; } }
     .overlay.open { display: flex; }
     .sheet {
-      background: var(--card); width: 100%; max-width: 500px; max-height: 90vh;
-      overflow-y: auto; border-radius: 22px 22px 0 0; padding: 18px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+      background: rgba(255, 252, 248, 0.97); width: 100%; max-width: 500px; max-height: 90vh;
+      overflow-y: auto; border-radius: 24px 24px 0 0; padding: 20px 20px calc(22px + env(safe-area-inset-bottom, 0px));
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+      box-shadow: 0 22px 54px rgba(42, 24, 11, 0.24);
     }
-    @media (min-width: 640px) { .sheet { border-radius: 22px; } }
+    @media (min-width: 640px) { .sheet { border-radius: 24px; } }
     .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
-    .sheet-head h3 { font-family: Georgia, serif; font-size: 19px; color: var(--ink); }
+    .sheet-head h3 { font-size: 18px; font-weight: 800; color: var(--ink); letter-spacing: -0.02em; }
     .close-x {
       width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--border);
-      background: var(--paper); color: var(--ink); font-size: 18px; cursor: pointer;
+      background: #fff; color: var(--ink); font-size: 18px; cursor: pointer;
     }
     .field { margin-bottom: 11px; }
     .field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
     .field input, .field textarea {
-      width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border);
-      background: var(--paper); color: var(--ink); font-size: 14px; outline: none; font-family: inherit;
+      width: 100%; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--border);
+      background: #fff; color: var(--ink); font-size: 14px; outline: none; font-family: inherit;
     }
-    .field input:focus, .field textarea:focus { border-color: var(--brown); }
+    .field input:focus, .field textarea:focus { border-color: var(--caramel); box-shadow: 0 0 0 3px rgba(200, 106, 40, 0.14); }
     .opt-group { display: flex; flex-wrap: wrap; gap: 8px; }
     .primary-btn {
-      width: 100%; border: none; border-radius: 14px; background: var(--brown); color: #fff;
-      padding: 13px 16px; font-size: 14px; font-weight: 800; cursor: pointer;
+      width: 100%; border: none; border-radius: 999px; background: var(--brown); color: #fff;
+      padding: 13px 16px; font-size: 14px; font-weight: 800; cursor: pointer; font-family: inherit;
     }
+    .primary-btn:hover { background: var(--brown-deep); }
     .primary-btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .qty-row { display: flex; align-items: center; gap: 12px; }
     .qty-btn {
       width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border);
-      background: var(--paper); font-size: 18px; font-weight: 800; cursor: pointer; color: var(--ink);
+      background: #fff; font-size: 18px; font-weight: 800; cursor: pointer; color: var(--ink);
     }
     .dest-card {
-      border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-top: 7px;
-      cursor: pointer; background: var(--paper);
+      border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; margin-top: 7px;
+      cursor: pointer; background: #fff;
     }
-    .dest-card.active { border: 2px solid var(--brown); background: var(--sand); }
+    .dest-card.active { border: 2px solid var(--caramel); background: var(--caramel-soft); }
     .cart-item {
-      border: 1px solid var(--border); border-radius: 14px; padding: 11px; margin-bottom: 8px; background: var(--paper);
+      border: 1px solid var(--border); border-radius: 14px; padding: 11px; margin-bottom: 8px; background: #fff;
     }
     .web-price-note {
-      background: var(--orange-soft); color: var(--orange); border-radius: 12px;
-      padding: 10px 12px; font-size: 12px; font-weight: 600; line-height: 1.45; margin: 10px 0;
+      background: var(--orange-soft); color: var(--orange); border: 1px solid rgba(200, 106, 40, 0.22);
+      border-radius: 14px; padding: 10px 12px; font-size: 12px; font-weight: 600; line-height: 1.45; margin: 10px 0;
     }
     .summary-box {
-      background: var(--sand); border: 1px solid var(--gold); border-radius: 14px; padding: 13px; margin: 10px 0 12px;
+      background: var(--cream); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin: 10px 0 12px;
     }
-    .summary-total { font-size: 22px; font-weight: 900; color: var(--brown); margin-top: 2px; }
-    .menu-card,.sheet{background:rgba(255,255,255,.88);border:1px solid rgba(255,255,255,.9);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 8px 24px #35251408}
-    .menu-card{transition:transform .22s ease,box-shadow .22s ease}
-    .menu-card:hover{transform:translateY(-3px);box-shadow:0 12px 28px #35251412}
-    .tabs{background:rgba(255,255,255,.7);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-    button{transition:background .18s,transform .18s}button:active{transform:scale(.98)}
-    button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2.5px solid var(--brown);outline-offset:2px}
-    .overlay.open{animation:veilIn .2s ease}.overlay.open .sheet{animation:sheetIn .28s ease-out}
-    @keyframes veilIn{from{opacity:0}to{opacity:1}}@keyframes sheetIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
-    #paymentSuccess{border:1px solid #fff;border-radius:24px;background:#fffffff5;color:var(--ink);padding:34px 26px;text-align:center;max-width:360px;width:calc(100% - 32px);margin:auto;box-shadow:0 24px 80px #0002}
-    #paymentSuccess::backdrop{background:#21181266;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
-    #paymentSuccess[open]{animation:sheetIn .3s ease-out}#paymentSuccess svg{width:76px;height:76px;margin:0 auto 18px;display:block;color:#367251}
-    #paymentSuccess[open] path{stroke-dasharray:70;stroke-dashoffset:70;animation:checkIn .55s .15s ease forwards}
-    @keyframes checkIn{to{stroke-dashoffset:0}}
-    #paymentSuccess h2{font:25px Georgia,serif;margin-bottom:12px}#paymentSuccess p{margin-bottom:20px;line-height:1.6}
-    @media(max-width:420px){#paymentSuccess{padding:26px 20px}.brand-title{font-size:17px}.pill-btn{padding:6px 10px;font-size:11px}}
-    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}#paymentSuccess path{stroke-dashoffset:0!important}}
+    .summary-total { font-size: 22px; font-weight: 800; color: var(--brown-deep); margin-top: 2px; }
+
+    button { transition: background 0.18s, transform 0.18s, border-color 0.18s; }
+    button:active { transform: scale(0.98); }
+    button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2.5px solid var(--caramel); outline-offset: 2px; }
+    .overlay.open { animation: veilIn 0.2s ease; }
+    .overlay.open .sheet { animation: sheetIn 0.26s ease-out; }
+    @keyframes veilIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes sheetIn { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+    #paymentSuccess {
+      border: 1px solid #fff; border-radius: 24px; background: #fffffff5; color: var(--ink);
+      padding: 34px 26px; text-align: center; max-width: 360px; width: calc(100% - 32px); margin: auto;
+      box-shadow: 0 24px 80px rgba(36, 25, 17, 0.22);
+    }
+    #paymentSuccess::backdrop { background: rgba(33, 24, 18, 0.42); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+    #paymentSuccess[open] { animation: sheetIn 0.3s ease-out; }
+    #paymentSuccess svg { width: 76px; height: 76px; margin: 0 auto 18px; display: block; color: #2B7A4B; }
+    #paymentSuccess[open] path { stroke-dasharray: 70; stroke-dashoffset: 70; animation: checkIn 0.55s 0.15s ease forwards; }
+    @keyframes checkIn { to { stroke-dashoffset: 0; } }
+    #paymentSuccess h2 { font-size: 23px; font-weight: 800; margin-bottom: 10px; letter-spacing: -0.02em; }
+    #paymentSuccess p { margin-bottom: 20px; line-height: 1.6; color: var(--muted); font-size: 14px; }
+
+    @media (max-width: 420px) {
+      #paymentSuccess { padding: 26px 20px; }
+      .brand-title { font-size: 16px; }
+      .pill-btn { padding: 6px 10px; font-size: 11px; }
+      .menu-head-row { flex-direction: column; gap: 2px; }
+      .page-frame { padding: 10px 8px 20px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+      #paymentSuccess path { stroke-dashoffset: 0 !important; }
+    }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <div>
-        <div class="brand-title">Kopi A/I · Pesan Web</div>
-        <div class="brand-sub">
-          <span>Pesan Langsung Tanpa Akun</span>
-          <span class="table-tag" id="headerTableBadge" style="display:none;"></span>
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>
+        </div>
+        <div>
+          <div class="brand-title">Kopi A/I</div>
+          <div class="brand-sub">
+            <span>Pesan Langsung Tanpa Akun</span>
+            <span class="table-tag" id="headerTableBadge" style="display:none;"></span>
+          </div>
         </div>
       </div>
       <div class="top-actions">
@@ -279,39 +527,107 @@
     </div>
   </header>
 
-  <main class="container">
-    <section class="app-banner">
-      <div class="app-banner-icon">★</div>
-      <div>
-        <h2>Pesan Praktis Tanpa Login · Harga Normal Web</h2>
-        <p id="appPromoText">
-          Makan di tempat cukup masukkan <strong>nomor meja</strong>, takeaway cukup tulis <strong>nama Anda</strong>. Diskon menu &amp; Koin Reward khusus tersedia di <strong>Aplikasi Kopi A/I</strong>.
-        </p>
-      </div>
-    </section>
+  <div class="page-frame">
+    <div class="workspace-shell">
+      <aside class="side-nav" aria-label="Navigasi pemesanan">
+        <div class="side-brand">
+          <div class="brand-row">
+            <div class="brand-mark" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>
+            </div>
+            <div>
+              <div class="brand-title">Kopi A/I</div>
+              <div class="brand-sub">
+                <span>Pesan Web</span>
+                <span class="table-tag" id="sideTableBadge" style="display:none;"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="side-btn active" id="sideTabMenuBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/></svg>
+          <span>Katalog Menu</span>
+        </button>
+        <button type="button" class="side-btn" id="sideTabOrdersBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          <span>Pesanan &amp; Struk</span>
+          <span class="side-badge" id="sideOrdersBadge" style="display:none;">0</span>
+        </button>
+        <div class="side-note">
+          <strong>Harga Normal Web</strong>
+          Pesan langsung tanpa login. Diskon menu &amp; Koin Reward tersedia di Aplikasi Kopi A/I.
+        </div>
+        <div class="side-auth" id="sideAuthActions"></div>
+      </aside>
 
-    <div class="alert" id="alertBox">
-      <span id="alertText"></span>
-      <button type="button" onclick="hideAlert()">Tutup</button>
+      <main class="container">
+        <section class="app-banner">
+          <div class="app-banner-icon" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </div>
+          <div>
+            <h2>Pesan Praktis Tanpa Login · Harga Normal Web</h2>
+            <p id="appPromoText">
+              Makan di tempat cukup masukkan <strong>nomor meja</strong>, takeaway cukup tulis <strong>nama Anda</strong>. Diskon menu &amp; Koin Reward khusus tersedia di <strong>Aplikasi Kopi A/I</strong>.
+            </p>
+          </div>
+        </section>
+
+        <div class="alert" id="alertBox">
+          <span id="alertText"></span>
+          <button type="button" onclick="hideAlert()">Tutup</button>
+        </div>
+
+        <nav class="tabs">
+          <button type="button" class="tab-btn active" id="tabMenuBtn">Katalog Menu</button>
+          <button type="button" class="tab-btn" id="tabOrdersBtn">Pesanan &amp; Struk</button>
+        </nav>
+
+        <section id="menuSection">
+          <div class="search-bar-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" id="searchInput" class="search-box" placeholder="Cari kopi, non-kopi, makanan...">
+          </div>
+          <div class="stage-heading">
+            <h1>Menu Kopi A/I</h1>
+            <span class="stage-count" id="menuCountLabel"></span>
+          </div>
+          <div class="cat-row" id="categoryRow"></div>
+          <div class="menu-grid" id="menuGrid">
+            <div class="empty-state" style="grid-column:1/-1;">Memuat katalog menu...</div>
+          </div>
+        </section>
+
+        <section id="ordersSection" style="display:none;">
+          <div class="stage-heading">
+            <h1>Pesanan &amp; Struk</h1>
+          </div>
+          <div id="ordersContainer"></div>
+        </section>
+      </main>
+
+      <aside class="cart-aside" aria-label="Ringkasan keranjang">
+        <h2>Ringkasan Keranjang</h2>
+        <div class="service-seg" id="asideServiceSeg">
+          <button type="button" class="active" data-aside-service="dine_in">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+            <span>Makan di Tempat</span>
+          </button>
+          <button type="button" data-aside-service="takeaway">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+            <span>Takeaway</span>
+          </button>
+        </div>
+        <div class="aside-items" id="asideCartList"></div>
+        <div class="aside-totals">
+          <div class="row"><span>Subtotal</span><span id="asideSubtotalText">Rp 0</span></div>
+          <div class="row"><span>Diskon Web</span><span>Rp 0</span></div>
+          <div class="row grand"><span>Total</span><strong id="asideTotalText">Rp 0</strong></div>
+        </div>
+        <button type="button" class="aside-cta" id="asideCheckoutBtn" disabled>Lanjut Checkout</button>
+      </aside>
     </div>
-
-    <nav class="tabs">
-      <button type="button" class="tab-btn active" id="tabMenuBtn">Katalog Menu</button>
-      <button type="button" class="tab-btn" id="tabOrdersBtn">Pesanan &amp; Struk</button>
-    </nav>
-
-    <section id="menuSection">
-      <input type="search" id="searchInput" class="search-box" placeholder="Cari kopi, non-kopi, makanan...">
-      <div class="cat-row" id="categoryRow"></div>
-      <div class="menu-grid" id="menuGrid">
-        <div class="empty-state" style="grid-column:1/-1;">Memuat katalog menu...</div>
-      </div>
-    </section>
-
-    <section id="ordersSection" style="display:none;">
-      <div id="ordersContainer"></div>
-    </section>
-  </main>
+  </div>
 
   <button type="button" class="cart-bar" id="cartBar">
     <span id="cartBarSummary">0 menu · Rp 0</span>
@@ -562,14 +878,27 @@
       }
       function renderAuthHeader() {
         const wrap = document.getElementById('authHeaderActions');
+        const sideWrap = document.getElementById('sideAuthActions');
         if (state.token && state.user) {
+          const initials = String(state.user.name || 'P').trim().split(/\s+/).slice(0, 2).map(s => s[0]).join('').toUpperCase() || 'P';
           wrap.innerHTML =
             `<span class="pill-btn user-pill" title="${esc(state.user.name)}">${esc(state.user.name)}</span>` +
             `<button type="button" class="pill-btn" id="logoutBtn">Keluar</button>`;
           document.getElementById('logoutBtn').addEventListener('click', doLogout);
+          if (sideWrap) {
+            sideWrap.innerHTML =
+              `<div class="side-user-chip" title="${esc(state.user.name)}"><div class="side-avatar">${esc(initials)}</div><span>${esc(state.user.name)}</span></div>` +
+              `<button type="button" class="side-btn" data-side-logout><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span>Keluar</span></button>`;
+            sideWrap.querySelector('[data-side-logout]').addEventListener('click', doLogout);
+          }
         } else {
           wrap.innerHTML = `<button type="button" class="pill-btn" id="openAuthBtn">Masuk</button>`;
           document.getElementById('openAuthBtn').addEventListener('click', () => openModal('authOverlay'));
+          if (sideWrap) {
+            sideWrap.innerHTML =
+              `<button type="button" class="side-btn" data-side-login><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg><span>Masuk Akun</span></button>`;
+            sideWrap.querySelector('[data-side-login]').addEventListener('click', () => openModal('authOverlay'));
+          }
         }
       }
       async function doLogout() {
@@ -594,6 +923,11 @@
         const count = Math.max(state.guestRefs.length, state.orders.length);
         document.getElementById('tabOrdersBtn').textContent = count ? `Pesanan & Struk (${count})` : 'Pesanan & Struk';
         document.getElementById('quickOrdersBtn').textContent = count ? `Struk (${count})` : 'Bukti & Struk';
+        const sb = document.getElementById('sideOrdersBadge');
+        if (sb) {
+          sb.textContent = String(count);
+          sb.style.display = count > 0 ? 'inline-block' : 'none';
+        }
       }
 
       window.hideAlert = function () {
@@ -668,30 +1002,43 @@
           const qOk = !q || (m.name || '').toLowerCase().includes(q) || (m.description || '').toLowerCase().includes(q);
           return catOk && qOk;
         });
+        const countLbl = document.getElementById('menuCountLabel');
+        if (countLbl) countLbl.textContent = filtered.length + ' menu tersedia';
         if (!filtered.length) {
           grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Tidak ada menu yang cocok.</div>`;
           return;
         }
+        const cupSvg = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/></svg>';
         grid.innerHTML = filtered.map((m) => {
           const stock = Number(m.stock || 0);
           const unavailable = Number(m.is_available) === 0 || stock <= 0;
           const img = m.image_url || (m.image_urls && m.image_urls[0]) || '';
           const thumb = img
             ? `<img src="${esc(img)}" alt="${esc(m.name)}" loading="lazy">`
-            : `<span class="menu-placeholder">☕</span>`;
+            : `<span class="menu-placeholder">${cupSvg}</span>`;
+          const drink = isDrink(m);
+          const temps = drink ? ((Array.isArray(m.temperature_options) && m.temperature_options.length) ? m.temperature_options : ['hot', 'cold']) : [];
+          const pills = [
+            ...temps.map(t => `<span class="meta-pill">${t === 'hot' ? 'Panas' : 'Dingin'}</span>`),
+            `<span class="meta-pill${unavailable || stock <= 5 ? ' low' : ''}">${unavailable ? 'Kosong' : 'Stok ' + stock}</span>`,
+          ].join('');
           return `
             <article class="menu-card">
-              <div class="menu-thumb">
-                ${thumb}
-                ${unavailable ? '<span class="sold-badge">KOSONG</span>' : ''}
+              <div class="menu-thumb-pad">
+                <div class="menu-thumb">
+                  ${thumb}
+                  ${unavailable ? '<span class="sold-badge">KOSONG</span>' : ''}
+                </div>
               </div>
               <div class="menu-body">
-                <div class="menu-cat">${esc(m.category_name || 'Menu')}</div>
-                <div class="menu-name">${esc(m.name)}</div>
+                <div class="menu-head-row">
+                  <div class="menu-name">${esc(m.name)}</div>
+                  <div class="menu-price">${rupiah(m.price)}</div>
+                </div>
                 ${m.description ? `<div class="menu-desc">${esc(m.description)}</div>` : ''}
-                <div class="menu-price">${rupiah(m.price)}</div>
+                <div class="menu-meta-pills">${pills}</div>
                 <div class="menu-foot">
-                  <span class="stock-txt ${unavailable || stock <= 5 ? 'low' : ''}">${unavailable ? 'Kosong' : 'Stok ' + stock}</span>
+                  <span class="stock-txt">${esc(m.category_name || 'Menu')}</span>
                   <button type="button" class="add-btn" data-id="${m.id}" ${unavailable ? 'disabled' : ''}>${unavailable ? 'Kosong' : '+ Tambah'}</button>
                 </div>
               </div>
@@ -760,6 +1107,46 @@
         } else {
           bar.classList.remove('show');
         }
+        renderDesktopCartAside(total);
+      }
+
+      function renderDesktopCartAside(total) {
+        const list = document.getElementById('asideCartList');
+        const subEl = document.getElementById('asideSubtotalText');
+        const totEl = document.getElementById('asideTotalText');
+        const cta = document.getElementById('asideCheckoutBtn');
+        if (!list) return;
+        document.querySelectorAll('#asideServiceSeg [data-aside-service]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.asideService === state.serviceType);
+        });
+        if (!state.cart.length) {
+          list.innerHTML = `<div class="aside-empty">Keranjang masih kosong.<br>Pilih menu untuk mulai memesan tanpa login.</div>`;
+        } else {
+          const cupSm = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/></svg>';
+          list.innerHTML = state.cart.map((line, idx) => {
+            const m = state.menus.find((x) => Number(x.id) === Number(line.menu_item_id));
+            const img = line.image_url || (m && (m.image_url || (m.image_urls && m.image_urls[0]))) || '';
+            const opts = [];
+            if (line.temperature) opts.push(line.temperature === 'hot' ? 'Panas' : 'Dingin');
+            if (state.serviceType === 'takeaway' && line.is_drink && line.cup_type === 'premium') opts.push('Cup Premium');
+            return `
+              <div class="aside-item">
+                <div class="aside-thumb">${img ? `<img src="${esc(img)}" alt="${esc(line.name)}">` : cupSm}</div>
+                <div class="aside-info">
+                  <div class="aside-name" title="${esc(line.name)}">${esc(line.name)}</div>
+                  <div class="aside-sub">${rupiah(cartLineTotal(line))}${opts.length ? ' · ' + esc(opts.join(', ')) : ''}</div>
+                </div>
+                <div class="aside-qty">
+                  <button type="button" aria-label="Kurangi jumlah" data-aside-dec="${idx}">&minus;</button>
+                  <strong>${line.quantity}</strong>
+                  <button type="button" aria-label="Tambah jumlah" data-aside-inc="${idx}">+</button>
+                </div>
+              </div>`;
+          }).join('');
+        }
+        if (subEl) subEl.textContent = rupiah(total);
+        if (totEl) totEl.textContent = rupiah(total);
+        if (cta) cta.disabled = !state.cart.length;
       }
 
       function renderCheckout() {
@@ -1023,6 +1410,7 @@
           state.destinations = destRes.data || [];
           renderCategories();
           renderMenus();
+          renderCartBar();
         } catch (err) {
           showAlert(err.message || 'Gagal memuat katalog menu.', true);
         }
@@ -1098,6 +1486,10 @@
         state.activeTab = tab;
         document.getElementById('tabMenuBtn').classList.toggle('active', tab === 'menu');
         document.getElementById('tabOrdersBtn').classList.toggle('active', tab === 'orders');
+        const sm = document.getElementById('sideTabMenuBtn');
+        const so = document.getElementById('sideTabOrdersBtn');
+        if (sm) sm.classList.toggle('active', tab === 'menu');
+        if (so) so.classList.toggle('active', tab === 'orders');
         document.getElementById('menuSection').style.display = tab === 'menu' ? 'block' : 'none';
         document.getElementById('ordersSection').style.display = tab === 'orders' ? 'block' : 'none';
         renderCartBar();
@@ -1113,11 +1505,56 @@
         const badge = document.getElementById('headerTableBadge');
         badge.textContent = 'Meja ' + state.tableNumber;
         badge.style.display = 'inline-block';
+        const sBadge = document.getElementById('sideTableBadge');
+        if (sBadge) { sBadge.textContent = 'Meja ' + state.tableNumber; sBadge.style.display = 'inline-block'; }
       }
 
       document.getElementById('tabMenuBtn').addEventListener('click', () => setTab('menu'));
       document.getElementById('tabOrdersBtn').addEventListener('click', () => setTab('orders'));
       document.getElementById('quickOrdersBtn').addEventListener('click', () => setTab('orders'));
+      if (document.getElementById('sideTabMenuBtn')) document.getElementById('sideTabMenuBtn').addEventListener('click', () => setTab('menu'));
+      if (document.getElementById('sideTabOrdersBtn')) document.getElementById('sideTabOrdersBtn').addEventListener('click', () => setTab('orders'));
+      const asideSeg = document.getElementById('asideServiceSeg');
+      if (asideSeg) {
+        asideSeg.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-aside-service]');
+          if (!btn) return;
+          state.serviceType = btn.dataset.asideService;
+          renderCartBar();
+          if (document.getElementById('checkoutOverlay').classList.contains('open')) renderCheckout();
+        });
+      }
+      const asideList = document.getElementById('asideCartList');
+      if (asideList) {
+        asideList.addEventListener('click', (e) => {
+          const dec = e.target.closest('[data-aside-dec]');
+          if (dec) {
+            const i = Number(dec.dataset.asideDec);
+            if (state.cart[i]) {
+              if (state.cart[i].quantity <= 1) state.cart.splice(i, 1);
+              else state.cart[i].quantity--;
+              saveCart(); renderCartBar();
+              if (document.getElementById('checkoutOverlay').classList.contains('open')) renderCheckout();
+            }
+            return;
+          }
+          const inc = e.target.closest('[data-aside-inc]');
+          if (inc) {
+            const i = Number(inc.dataset.asideInc);
+            if (state.cart[i] && state.cart[i].quantity < 50) {
+              state.cart[i].quantity++;
+              saveCart(); renderCartBar();
+              if (document.getElementById('checkoutOverlay').classList.contains('open')) renderCheckout();
+            }
+          }
+        });
+      }
+      if (document.getElementById('asideCheckoutBtn')) {
+        document.getElementById('asideCheckoutBtn').addEventListener('click', () => {
+          renderCheckout();
+          openModal('checkoutOverlay');
+        });
+      }
       document.getElementById('searchInput').addEventListener('input', (e) => {
         state.search = e.target.value;
         renderMenus();
@@ -1153,6 +1590,7 @@
             menu_item_id: m.id,
             name: m.name,
             price: Number(m.price || 0),
+            image_url: m.image_url || (m.image_urls && m.image_urls[0]) || null,
             is_drink: drink,
             temperature: drink ? state.optionTemp : null,
             cup_type: drink ? state.optionCup : null,

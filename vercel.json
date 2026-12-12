@@ -15,7 +15,7 @@
             "dest": "/menus/$1"
         },
         {
-            "src": "/(js|build)/(.*)",
+            "src": "/(js|build|css|images)/(.*)",
             "dest": "/$1/$2"
         },
         {
