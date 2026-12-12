@@ -105,18 +105,40 @@
     .container { padding: 4px 2px 20px; min-width: 0; }
 
     .app-banner {
-      background: linear-gradient(135deg, #FFF5E8 0%, #FDEBD6 100%);
-      color: var(--ink); border-radius: 16px; padding: 12px 14px;
-      border: 1px solid rgba(200, 106, 40, 0.24); margin-bottom: 14px;
-      display: flex; align-items: flex-start; gap: 11px;
+      background: linear-gradient(135deg, rgba(255, 251, 246, 0.96) 0%, rgba(253, 235, 217, 0.96) 100%);
+      color: var(--ink); border-radius: 18px; padding: 12px 14px;
+      border: 1px solid rgba(200, 106, 40, 0.28); margin-bottom: 14px;
+      box-shadow: 0 10px 26px rgba(74, 44, 21, 0.10);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     }
+    .app-banner-main { display: flex; align-items: flex-start; gap: 11px; flex: 1 1 260px; min-width: 0; }
     .app-banner-icon {
-      width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
-      background: #fff; border: 1px solid rgba(200, 106, 40, 0.25); color: var(--caramel);
+      width: 36px; height: 36px; border-radius: 11px; flex-shrink: 0;
+      background: linear-gradient(135deg, #E28743 0%, #B85A1E 100%); color: #fff;
       display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 12px rgba(184, 90, 30, 0.25);
     }
-    .app-banner h2 { font-size: 13px; font-weight: 800; color: var(--brown-deep); margin-bottom: 2px; }
+    .app-banner h2 {
+      font-size: 13.5px; font-weight: 800; color: var(--brown-deep); margin-bottom: 3px;
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .app-ver-pill {
+      font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+      background: #fff; color: var(--caramel); border: 1px solid rgba(200, 106, 40, 0.30);
+    }
     .app-banner p { font-size: 12px; line-height: 1.45; color: var(--muted); }
+    .app-dl-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 10px 16px; border-radius: 999px; text-decoration: none; white-space: nowrap;
+      background: var(--brown); color: #fff; font-size: 12.5px; font-weight: 800;
+      box-shadow: 0 6px 16px rgba(110, 66, 35, 0.24);
+      transition: background 0.18s, transform 0.18s;
+      flex-shrink: 0;
+    }
+    .app-dl-btn:hover { background: var(--brown-deep); transform: translateY(-1px); }
+    .app-dl-btn:active { transform: scale(0.98); }
+    .app-dl-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+    @media (max-width: 560px) { .app-dl-btn { width: 100%; } }
     .tabs {
       display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
       background: rgba(255, 255, 255, 0.85); padding: 4px; border-radius: 14px; margin-bottom: 14px;
@@ -237,7 +259,6 @@
       body { padding-bottom: 24px; }
       .topbar { display: none; }
       .tabs { display: none; }
-      .app-banner { display: none; }
       .cart-bar { display: none !important; }
       .page-frame { padding: 24px 22px; }
       .workspace-shell {
@@ -471,7 +492,7 @@
 
     button { transition: background 0.18s, transform 0.18s, border-color 0.18s; }
     button:active { transform: scale(0.98); }
-    button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2.5px solid var(--caramel); outline-offset: 2px; }
+    button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2.5px solid var(--caramel); outline-offset: 2px; }
     .overlay.open { animation: veilIn 0.2s ease; }
     .overlay.open .sheet { animation: sheetIn 0.26s ease-out; }
     @keyframes veilIn { from { opacity: 0; } to { opacity: 1; } }
@@ -561,16 +582,27 @@
       </aside>
 
       <main class="container">
-        <section class="app-banner">
-          <div class="app-banner-icon" aria-hidden="true">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        <section class="app-banner" aria-label="Unduh Aplikasi Android Kopi A/I">
+          <div class="app-banner-main">
+            <div class="app-banner-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+            </div>
+            <div>
+              <h2>Unduh Aplikasi Kopi A/I <span class="app-ver-pill">Android · v1.0.0</span></h2>
+              <p id="appPromoText">
+                Nikmati <strong>diskon menu</strong> &amp; <strong>Koin Reward</strong> (transaksi di atas Rp 100.000) khusus di aplikasi. Pesan lewat web tetap praktis tanpa login (<strong>Harga Normal Web</strong>).
+              </p>
+            </div>
           </div>
-          <div>
-            <h2>Pesan Praktis Tanpa Login · Harga Normal Web</h2>
-            <p id="appPromoText">
-              Makan di tempat cukup masukkan <strong>nomor meja</strong>, takeaway cukup tulis <strong>nama Anda</strong>. Diskon menu &amp; Koin Reward khusus tersedia di <strong>Aplikasi Kopi A/I</strong>.
-            </p>
-          </div>
+          <a
+            class="app-dl-btn"
+            id="downloadAppBtn"
+            href="https://github.com/ronallxas-a/Cafee/releases/latest/download/Cofee-Aplication.apk"
+            download="Cofee-Aplication.apk"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Unduh APK</span>
+          </a>
         </section>
 
         <div class="alert" id="alertBox">
