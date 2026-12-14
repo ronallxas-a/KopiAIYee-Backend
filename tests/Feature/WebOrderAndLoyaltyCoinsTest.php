@@ -21,7 +21,7 @@ class WebOrderAndLoyaltyCoinsTest extends TestCase
 
     public function test_web_routes_render_ordering_and_qr_pages(): void
     {
-        $this->get('/')->assertOk()->assertSee('Kopi A/I')->assertSee('releases/latest/download/Cofee-Aplication.apk');
+        $this->get('/')->assertOk()->assertSee('Kopi A/I')->assertSee('releases/latest/download/CafeeApplication.apk');
         $this->get('/order?table=4')->assertOk()->assertSee('Harga Normal Web')->assertSee('Unduh APK');
         $this->get('/dashboard')->assertOk()->assertSee('Ruang kerja');
         $this->get('/qr?table=4')->assertOk()->assertSee('QR Code Pesanan Web');
