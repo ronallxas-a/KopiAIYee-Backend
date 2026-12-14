@@ -2517,6 +2517,63 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
         });
     });
 
+    Route::post('/stock-opnames/{sessionId}/fill-matching-system', function (Request $request, int $sessionId) use ($denyUnlessRole) {
+        if ($deny = $denyUnlessRole($request, ['admin', 'supervisor', 'cashier', 'waiter', 'barista', 'chef'])) return $deny;
+        $data = $request->validate([
+            'detail_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+        return DB::transaction(function () use ($request, $sessionId, $data) {
+            $lock = DB::table('inventory_locks')->where('id', 1)->lockForUpdate()->first();
+            if (!$lock || (int) $lock->active_stock_opname_id !== $sessionId) return response()->json(['success' => false, 'message' => 'Sesi opname ini tidak aktif.'], 409);
+            $session = DB::table('stock_opname_sessions')->where('id', $sessionId)->lockForUpdate()->first();
+            if (!$session || $session->status !== 'counting') return response()->json(['success' => false, 'message' => 'Input fisik hanya bisa diubah saat status counting.'], 422);
+
+            $query = DB::table('stock_opname_details')->where('session_id', $sessionId);
+            if (!empty($data['detail_id'])) {
+                $query->where('id', (int) $data['detail_id']);
+            } else {
+                $query->whereNull('physical_stock');
+            }
+            $details = $query->orderBy('ingredient_id')->lockForUpdate()->get();
+            if (!empty($data['detail_id']) && $details->isEmpty()) {
+                return response()->json(['success' => false, 'message' => 'Detail bahan tidak ditemukan.'], 404);
+            }
+            if ($details->isEmpty()) {
+                return response()->json(['success' => true, 'updated_count' => 0, 'message' => 'Semua bahan sudah memiliki hitungan fisik.']);
+            }
+
+            $ingredients = DB::table('ingredients')
+                ->whereIn('id', $details->pluck('ingredient_id')->all())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+            $now = now('Asia/Jakarta');
+            $updated = 0;
+            foreach ($details as $detail) {
+                $ingredient = $ingredients->get($detail->ingredient_id);
+                if (!$ingredient) continue;
+                $liveStock = round((float) $ingredient->current_stock, 3);
+                DB::table('stock_opname_details')->where('id', $detail->id)->update([
+                    'system_stock' => $liveStock,
+                    'physical_stock' => $liveStock,
+                    'difference' => 0,
+                    'variance_value' => 0,
+                    'reason_code' => null,
+                    'note' => null,
+                    'counted_by' => $request->user()->id,
+                    'counted_at' => $now,
+                    'updated_at' => $now,
+                ]);
+                $updated++;
+            }
+            $msg = !empty($data['detail_id'])
+                ? 'Hitungan fisik disamakan dengan stok sistem.'
+                : "{$updated} bahan disamakan dengan stok sistem.";
+            return response()->json(['success' => true, 'updated_count' => $updated, 'message' => $msg]);
+        });
+    });
+
     Route::post('/stock-opnames/{sessionId}/submit', function (Request $request, int $sessionId) use ($denyUnlessRole) {
         if ($deny = $denyUnlessRole($request, ['admin', 'supervisor', 'cashier', 'waiter', 'barista', 'chef'])) return $deny;
         return DB::transaction(function () use ($request, $sessionId) {

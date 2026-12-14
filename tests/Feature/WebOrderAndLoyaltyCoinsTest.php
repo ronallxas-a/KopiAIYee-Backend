@@ -29,7 +29,7 @@ class WebOrderAndLoyaltyCoinsTest extends TestCase
             ->assertSee('estimasi pesanan Anda')
             ->assertSee('Lihat / Unduh Struk')
             ->assertDontSee('Lihat &amp; Cetak Struk', false);
-        $this->get('/dashboard')->assertOk()->assertSee('Ruang kerja');
+        $this->get('/dashboard')->assertOk()->assertSee('Ruang kerja')->assertSee('fill-matching-system')->assertSee('19000');
         $this->get('/qr?table=4')->assertOk()->assertSee('QR Code Pesanan Web');
     }
 

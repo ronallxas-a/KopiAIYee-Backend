@@ -28,6 +28,48 @@ class InventoryOrderProcessingTest extends TestCase
         $this->postJson("/api/admin/stock-opnames/$id/approve")->assertStatus(409);
     }
 
+    public function test_fill_matching_system_marks_single_and_remaining_opname_items_against_live_stock(): void
+    {
+        $admin = $this->user('admin', 'fill-opname@example.test');
+        $customer = $this->user('customer', 'fill-cust@example.test');
+        $ingA = $this->ingredient(stock: 95000, cost: 1, costVerified: true);
+        $ingB = $this->ingredient(stock: 50000, cost: 10, costVerified: true);
+
+        Sanctum::actingAs($admin);
+        $start = $this->postJson('/api/admin/stock-opnames')->assertCreated();
+        $sessionId = (int) $start->json('id');
+        $details = collect($start->json('data.details'));
+        $detailA = (int) $details->firstWhere('ingredient_id', $ingA)['id'];
+        $detailB = (int) $details->firstWhere('ingredient_id', $ingB)['id'];
+
+        // Customer cannot use fill-matching-system.
+        Sanctum::actingAs($customer);
+        $this->postJson("/api/stock-opnames/{$sessionId}/fill-matching-system")->assertForbidden();
+
+        // Simulate a sale reducing ingredient A while opname is open (95000 -> 94500).
+        DB::table('ingredients')->where('id', $ingA)->update(['current_stock' => 94500]);
+
+        // Single detail match uses live stock (94500) with zero difference.
+        Sanctum::actingAs($admin);
+        $this->postJson("/api/stock-opnames/{$sessionId}/fill-matching-system", ['detail_id' => $detailA])
+            ->assertOk()
+            ->assertJsonPath('updated_count', 1);
+        $rowA = DB::table('stock_opname_details')->where('id', $detailA)->first();
+        self::assertEqualsWithDelta(94500, (float) $rowA->physical_stock, 0.001);
+        self::assertEqualsWithDelta(0, (float) $rowA->difference, 0.001);
+
+        // Bulk match fills only remaining uncounted detail B without overwriting A.
+        $this->postJson("/api/stock-opnames/{$sessionId}/fill-matching-system")
+            ->assertOk()
+            ->assertJsonPath('updated_count', 1);
+        $rowB = DB::table('stock_opname_details')->where('id', $detailB)->first();
+        self::assertEqualsWithDelta(50000, (float) $rowB->physical_stock, 0.001);
+        self::assertEqualsWithDelta(0, (float) $rowB->difference, 0.001);
+
+        // Session can now be submitted immediately.
+        $this->postJson("/api/stock-opnames/{$sessionId}/submit")->assertOk();
+    }
+
     public function test_warehouse_stock_in_converts_units_updates_average_cost_and_checks_roles(): void
     {
         $admin = $this->user('admin', 'wh-admin@example.test');
