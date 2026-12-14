@@ -78,4 +78,25 @@ class WorkforceController extends Controller
         });
         return response()->json(['success' => true, 'message' => 'Password diperbarui. Semua sesi pekerja tersebut telah dikeluarkan.']);
     }
+
+    public function destroy(Request $request, int $staffId)
+    {
+        abort_unless($request->user()->role === 'admin', 403);
+        $staffName = DB::transaction(function () use ($staffId) {
+            $staff = User::whereIn('role', self::ROLES)->lockForUpdate()->findOrFail($staffId);
+            $now = now('Asia/Jakarta');
+            DB::table('work_sessions')->where('user_id', $staff->id)->whereNull('ended_at')->update(['ended_at' => $now]);
+            DB::table('staff_shifts')->where('user_id', $staff->id)->delete();
+            $staff->tokens()->delete();
+            // Soft-terminate: keeps historical FK integrity (orders/work_sessions/opname) while freeing email/phone.
+            $staff->update([
+                'role' => 'terminated',
+                'email' => null,
+                'phone' => null,
+                'password_hash' => '!',
+            ]);
+            return $staff->name;
+        });
+        return response()->json(['success' => true, 'message' => "Akun pegawai {$staffName} berhasil diberhentikan. Semua sesi login telah dicabut dan riwayat kerja tetap tersimpan."]);
+    }
 }

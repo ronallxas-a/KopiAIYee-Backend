@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/dashboard.css?v=20261212b">
+  <link rel="stylesheet" href="/css/dashboard.css?v=20261214a">
   <script>document.documentElement.dataset.theme=localStorage.getItem('kopiai_theme')||'light';</script>
 </head>
 <body>

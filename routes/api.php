@@ -1119,7 +1119,7 @@ Route::post('/login', function (Request $request) use ($resolveAuthChannel, $cle
             ->orWhereIn('phone', $phoneCandidates)
             ->first();
     $passwordMatches = false;
-    if ($user && !empty($user->password_hash)) {
+    if ($user && $user->role !== 'terminated' && !empty($user->password_hash)) {
         try {
             $passwordMatches = Hash::check($validated['password'], $user->password_hash);
         } catch (\RuntimeException) {
@@ -1630,6 +1630,7 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
 
     Route::get('/admin/staff-report', [\App\Http\Controllers\WorkforceController::class, 'report']);
     Route::post('/admin/staff/{staffId}/password', [\App\Http\Controllers\WorkforceController::class, 'password'])->middleware('throttle:10,1');
+    Route::delete('/admin/staff/{staffId}', [\App\Http\Controllers\WorkforceController::class, 'destroy']);
 
     Route::get('/admin/stock-movements', function (Request $request) use ($denyUnlessRole) {
         if ($deny = $denyUnlessRole($request, ['admin'])) return $deny;

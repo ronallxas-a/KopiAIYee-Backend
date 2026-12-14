@@ -43,6 +43,61 @@ class WebOrderAndLoyaltyCoinsTest extends TestCase
         $this->postJson('/api/admin/staff/'.$admin->id.'/password', ['password' => 'NewPassword123', 'password_confirmation' => 'NewPassword123'])->assertNotFound();
     }
 
+    public function test_admin_can_terminate_staff_revoking_tokens_preserving_history_and_freeing_email(): void
+    {
+        $admin = $this->user('admin', 'term-admin@example.test');
+        $supervisor = $this->user('supervisor', 'term-sup@example.test');
+        $staff = $this->user('chef', 'term-chef@example.test');
+        $customer = $this->user('customer', 'term-cust@example.test');
+        $staffToken = $staff->createToken('android-app')->plainTextToken;
+
+        // Start an active work session and record an order event so FK preservation is exercised.
+        Sanctum::actingAs($admin);
+        $this->postJson('/api/admin/staff/'.$staff->id.'/duty', ['is_working' => true])->assertOk();
+        $orderId = (int) DB::table('orders')->insertGetId([
+            'order_number' => 'KA-TERM-1', 'payment_status' => 'paid', 'order_status' => 'completed',
+            'total_amount' => 15000, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('staff_order_events')->insert(['user_id' => $staff->id, 'order_id' => $orderId, 'action' => 'completed', 'occurred_at' => now()]);
+
+        // Non-admin cannot terminate staff.
+        Sanctum::actingAs($supervisor);
+        $this->deleteJson('/api/admin/staff/'.$staff->id)->assertForbidden();
+
+        // Admin cannot terminate admin or customer via staff endpoint.
+        Sanctum::actingAs($admin);
+        $this->deleteJson('/api/admin/staff/'.$admin->id)->assertNotFound();
+        $this->deleteJson('/api/admin/staff/'.$customer->id)->assertNotFound();
+
+        // Admin terminates staff cleanly.
+        $this->deleteJson('/api/admin/staff/'.$staff->id)->assertOk()->assertJsonPath('success', true);
+
+        $terminated = DB::table('users')->where('id', $staff->id)->first();
+        self::assertSame('terminated', $terminated->role);
+        self::assertNull($terminated->email);
+        self::assertNull($terminated->phone);
+        self::assertSame(0, DB::table('personal_access_tokens')->where('tokenable_id', $staff->id)->count());
+        self::assertNotNull(DB::table('work_sessions')->where('user_id', $staff->id)->value('ended_at'));
+        self::assertSame(0, DB::table('staff_shifts')->where('user_id', $staff->id)->count());
+        self::assertSame(1, DB::table('staff_order_events')->where('user_id', $staff->id)->count());
+
+        // Terminated staff disappears from staff list and staff report.
+        $staffIds = collect($this->getJson('/api/admin/staff')->assertOk()->json('data'))->pluck('id')->all();
+        self::assertNotContains($staff->id, $staffIds);
+
+        // Old token is rejected and old credentials cannot log in.
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$staffToken)->getJson('/api/user')->assertStatus(401);
+        $this->postJson('/api/login', ['identifier' => 'term-chef@example.test', 'password' => 'secret1234'])->assertStatus(401);
+
+        // Freed email can be reused for a new staff account.
+        Sanctum::actingAs($admin);
+        $this->postJson('/api/admin/staff', [
+            'name' => 'Koki Baru', 'email' => 'term-chef@example.test',
+            'password' => 'Password123', 'role' => 'chef',
+        ])->assertCreated();
+    }
+
     public function test_duty_retries_do_not_duplicate_sessions_and_end_preserves_history(): void
     {
         $admin = $this->user('admin', 'duty-admin@example.test');
