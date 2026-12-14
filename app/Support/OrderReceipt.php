@@ -104,6 +104,25 @@ class OrderReceipt
         $order->receipt_token = self::token((int) $order->id, (string) $order->order_number);
         $order->receipt_url = self::url($baseUrl, (int) $order->id, (string) $order->order_number);
 
+        $cashierName = null;
+        if (Schema::hasTable('staff_order_events')) {
+            $cashierName = DB::table('staff_order_events as e')
+                ->join('users as u', 'u.id', '=', 'e.user_id')
+                ->where('e.order_id', $order->id)
+                ->where('e.action', 'paid')
+                ->orderByDesc('e.id')
+                ->value('u.name');
+        }
+        if (!$cashierName && Schema::hasTable('ingredient_stock_movements')) {
+            $cashierName = DB::table('ingredient_stock_movements as m')
+                ->join('users as u', 'u.id', '=', 'm.user_id')
+                ->where('m.order_id', $order->id)
+                ->where('m.movement_type', 'sale')
+                ->orderByDesc('m.id')
+                ->value('u.name');
+        }
+        $order->cashier_name = $cashierName ?: ($order->created_by_name ?: null);
+
         return $order;
     }
 }

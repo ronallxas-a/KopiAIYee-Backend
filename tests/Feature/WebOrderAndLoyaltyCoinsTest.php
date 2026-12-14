@@ -403,12 +403,21 @@ class WebOrderAndLoyaltyCoinsTest extends TestCase
         self::assertSame('DANA a.n. Budi', $queuedTakeaway['transfer_proof_note']);
         self::assertStringContainsString('/struk/' . $takeawayNo, $queuedTakeaway['receipt_url']);
 
-        // Cashier confirms payment -> receipt unlocks official paid status and PNG download.
+        // Cashier confirms payment -> receipt unlocks official paid status, cashier name, and PNG download (no customer print button).
         $this->postJson('/api/cashier/orders/' . $takeawayNo . '/paid')->assertOk();
         $this->get('/struk/' . $takeawayNo . '?token=' . $takeawayToken)
             ->assertOk()
             ->assertSee('STRUK BELANJA · LUNAS')
-            ->assertSee('Unduh Struk (PNG)');
+            ->assertSee('Unduh Struk (PNG)')
+            ->assertSee('Kasir')
+            ->assertSee($cashier->name)
+            ->assertDontSee('Cetak Struk');
+
+        // Cashier print view (?print=1) still keeps the Cetak Struk button.
+        $this->get('/struk/' . $takeawayNo . '?token=' . $takeawayToken . '&print=1')
+            ->assertOk()
+            ->assertSee('Cetak Struk')
+            ->assertSee($cashier->name);
 
         // Optional customer login on /api/web/orders links order to account without requiring login for checkout.
         $webCust = $this->user('customer', 'optional-login@example.test');

@@ -147,9 +147,11 @@
   @endphp
 
   <div class="actions">
-    <button type="button" class="btn btn-primary" onclick="window.print()">Cetak Struk</button>
+    @if(!empty($autoPrint))
+      <button type="button" class="btn btn-primary" onclick="window.print()">Cetak Struk</button>
+    @endif
     @if($isPaid)
-      <button type="button" class="btn btn-secondary" id="downloadPngBtn">Unduh Struk (PNG)</button>
+      <button type="button" class="btn {{ !empty($autoPrint) ? 'btn-secondary' : 'btn-primary' }}" id="downloadPngBtn">Unduh Struk (PNG)</button>
     @endif
     <a href="/order" class="btn btn-ghost">Kembali</a>
   </div>
@@ -170,6 +172,9 @@
     @endif
     <div class="meta-row"><span class="meta-label">Layanan</span><span class="meta-val">{{ $serviceLabel }}</span></div>
     <div class="meta-row"><span class="meta-label">Pelanggan</span><span class="meta-val">{{ $order->customer_name ?: '-' }}</span></div>
+    @if(!empty($order->cashier_name))
+      <div class="meta-row"><span class="meta-label">Kasir</span><span class="meta-val">{{ $order->cashier_name }}</span></div>
+    @endif
     <div class="meta-row"><span class="meta-label">Pembayaran</span><span class="meta-val">{{ $payMethodLabel }}</span></div>
     @if($isTransfer && !empty($order->transfer_destination))
       <div class="meta-row"><span class="meta-label">Tujuan</span><span class="meta-val">{{ $order->transfer_destination->account_number }} ({{ $order->transfer_destination->account_name }})</span></div>
@@ -277,6 +282,9 @@
         addPair('No. Pesanan', ORDER.order_number || '-', 19, true);
         addPair('Layanan', ORDER.service_type === 'dine_in' ? ('Makan di Tempat' + (ORDER.table_number ? ' · Meja ' + ORDER.table_number : '')) : 'Takeaway', 18);
         addPair('Pelanggan', ORDER.customer_name || '-', 18);
+        if (ORDER.cashier_name) {
+          addPair('Kasir', ORDER.cashier_name, 18);
+        }
         addPair('Pembayaran', ORDER.payment_method === 'bank_transfer' ? 'Transfer (Lunas)' : 'Bayar di Kasir (Lunas)', 18);
         addRule();
 
