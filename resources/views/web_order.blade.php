@@ -634,6 +634,10 @@
           <div class="stage-heading">
             <h1>Pesanan &amp; Struk</h1>
           </div>
+          <div class="proof-box warn" style="margin:0 0 14px;">
+            <strong>Ingin melihat estimasi pesanan Anda?</strong><br>
+            Jika Anda ingin melihat estimasi pesanan Anda, coba install aplikasi cafe kami ya dan daftar akun sekarang untuk mendapatkan bonus koin untuk diskon harga setiap makanan.
+          </div>
           <div id="ordersContainer"></div>
         </section>
       </main>
@@ -1311,7 +1315,6 @@
             : ('Takeaway · ' + esc(o.customer_name || 'Pelanggan'));
 
           const receiptUrl = o.receipt_url || (`/struk/${encodeURIComponent(o.order_number)}?token=${encodeURIComponent(o.receipt_token || '')}`);
-          const downloadUrl = receiptUrl + '&download=1';
 
           let statusSection = '';
           if (isPaid && !isCancel) {
@@ -1321,8 +1324,7 @@
                 ${isDone ? 'Pesanan sudah selesai dan siap disajikan.' : 'Pesanan sudah masuk dapur/barista dan sedang diproses.'}
                 Struk belanja resmi sudah tersedia di bawah ini.
                 <div class="btn-row">
-                  <a class="sec-btn fill" href="${esc(receiptUrl)}" target="_blank" rel="noopener">Lihat &amp; Cetak Struk</a>
-                  <a class="sec-btn green" href="${esc(downloadUrl)}" target="_blank" rel="noopener">Unduh Struk (PNG)</a>
+                  <a class="sec-btn green" href="${esc(receiptUrl)}" target="_blank" rel="noopener">Lihat / Unduh Struk</a>
                 </div>
               </div>`;
           } else if (!isCancel && !isTransfer) {
