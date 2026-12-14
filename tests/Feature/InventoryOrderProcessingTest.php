@@ -230,33 +230,38 @@ class InventoryOrderProcessingTest extends TestCase
         self::assertCount(0, DB::table('ingredient_stock_movements')->get());
     }
 
-    public function test_barista_can_complete_paid_order_and_rejects_unpaid_or_unauthorized(): void
+    public function test_barista_and_cashier_can_complete_paid_order_and_rejects_unpaid_or_unauthorized(): void
     {
         $cashier = $this->cashier();
         $barista = $this->user('barista', 'barista@example.test');
+        $waiter = $this->user('waiter', 'waiter@example.test');
         $customer = $this->user('customer', 'customer@example.test');
         $ingredientId = $this->ingredient(stock: 10, cost: 1000, costVerified: true);
         $this->menuWithRecipe($ingredientId, quantityPerServing: 1);
         $this->pendingOrder(quantity: 1);
 
-        // Unpaid order cannot be completed by barista
+        // Unpaid order cannot be completed by barista or cashier
         Sanctum::actingAs($barista);
+        $this->postJson('/api/staff/orders/ORD-TEST/complete')->assertStatus(422);
+        Sanctum::actingAs($cashier);
         $this->postJson('/api/staff/orders/ORD-TEST/complete')->assertStatus(422);
 
         // Cashier confirms payment first
-        Sanctum::actingAs($cashier);
         $this->postJson('/api/cashier/orders/ORD-TEST/paid')->assertOk();
-        // Cashier cannot mark barista completion
-        $this->postJson('/api/staff/orders/ORD-TEST/complete')->assertStatus(403);
 
-        // Customer cannot mark completion
+        // Waiter and customer cannot mark completion
+        Sanctum::actingAs($waiter);
+        $this->postJson('/api/staff/orders/ORD-TEST/complete')->assertStatus(403);
         Sanctum::actingAs($customer);
         $this->postJson('/api/staff/orders/ORD-TEST/complete')->assertStatus(403);
 
-        // Barista completes paid order (idempotent on repeat)
-        Sanctum::actingAs($barista);
+        // Cashier can validate paid order as ready/completed (and repeat call is idempotent)
+        Sanctum::actingAs($cashier);
         $this->postJson('/api/staff/orders/ORD-TEST/complete')->assertOk()->assertJsonPath('success', true);
         self::assertSame('completed', DB::table('orders')->where('order_number', 'ORD-TEST')->value('order_status'));
+
+        // Barista repeat call remains idempotent
+        Sanctum::actingAs($barista);
         $this->postJson('/api/staff/orders/ORD-TEST/complete')->assertOk()->assertJsonPath('success', true);
     }
 

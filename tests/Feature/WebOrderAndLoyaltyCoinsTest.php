@@ -216,6 +216,56 @@ class WebOrderAndLoyaltyCoinsTest extends TestCase
             ->assertOk();
     }
 
+    public function test_login_handles_email_case_whitespace_phone_formats_and_non_bcrypt_hash(): void
+    {
+        DB::table('users')->insert([
+            'name' => 'Andre',
+            'email' => 'Andre1@gmail.com',
+            'phone' => '0813665919922',
+            'password_hash' => Hash::make('Andre123@'),
+            'role' => 'customer',
+            'coin_balance' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('users')->insert([
+            'name' => 'Legacy Plain',
+            'email' => 'legacy@example.test',
+            'phone' => null,
+            'password_hash' => 'not-a-bcrypt-hash',
+            'role' => 'customer',
+            'coin_balance' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Lowercase + invisible NBSP/ZWSP copy-paste characters still match stored mixed-case email.
+        $this->postJson('/api/login', [
+            'identifier' => " \u{00A0}andre1@gmail.com\u{200B} ",
+            'password' => 'Andre123@',
+        ])->assertOk()->assertJsonPath('user.email', 'Andre1@gmail.com');
+
+        // International +62 formatted phone matches local 08... stored phone.
+        $this->postJson('/api/login', [
+            'identifier' => '+62 813-6659-19922',
+            'password' => 'Andre123@',
+        ])->assertOk()->assertJsonPath('user.name', 'Andre');
+
+        // Non-bcrypt hash returns clean 401 instead of crashing with HTTP 500.
+        $this->postJson('/api/login', [
+            'identifier' => 'legacy@example.test',
+            'password' => 'not-a-bcrypt-hash',
+        ])->assertStatus(401)->assertJsonPath('message', 'Email/nomor HP atau password salah.');
+
+        // Registration normalizes email casing and blocks case-insensitive duplicates.
+        $this->postJson('/api/register', [
+            'name' => 'Duplicate Andre',
+            'email' => 'ANDRE1@GMAIL.COM',
+            'password' => 'Password123',
+            'password_confirmation' => 'Password123',
+        ])->assertUnprocessable()->assertJsonValidationErrors('email');
+    }
+
     public function test_guest_web_order_dine_in_takeaway_transfer_status_and_receipt(): void
     {
         $cashier = $this->user('cashier', 'guest-cashier@example.test');

@@ -1036,8 +1036,48 @@ Route::post('/web/orders/{orderNumber}/transfer-confirm', function (Request $req
     ]);
 })->middleware('throttle:30,1');
 
+$cleanAuthText = static function (?string $value): string {
+    return trim((string) preg_replace('/[\x{00A0}\x{200B}-\x{200D}\x{FEFF}]/u', '', (string) $value));
+};
+
+$normalizeEmailInput = static function (?string $value) use ($cleanAuthText): ?string {
+    $cleaned = mb_strtolower($cleanAuthText($value));
+    return $cleaned === '' ? null : $cleaned;
+};
+
+$normalizePhoneInput = static function (?string $value) use ($cleanAuthText): ?string {
+    $cleaned = preg_replace('/[\s\-().]+/', '', $cleanAuthText($value));
+    return $cleaned === '' ? null : $cleaned;
+};
+
+$phoneLookupCandidates = static function (string $identifier) use ($normalizePhoneInput): array {
+    $candidates = [$identifier];
+    $compact = $normalizePhoneInput($identifier);
+    if ($compact !== null) {
+        $candidates[] = $compact;
+        if (str_starts_with($compact, '+62') && strlen($compact) > 3) {
+            $local = '0' . substr($compact, 3);
+            $candidates[] = $local;
+            $candidates[] = '62' . substr($compact, 3);
+        } elseif (str_starts_with($compact, '62') && strlen($compact) > 2) {
+            $local = '0' . substr($compact, 2);
+            $candidates[] = $local;
+            $candidates[] = '+' . $compact;
+        } elseif (str_starts_with($compact, '0') && strlen($compact) > 1) {
+            $candidates[] = '62' . substr($compact, 1);
+            $candidates[] = '+62' . substr($compact, 1);
+        }
+    }
+    return array_values(array_unique(array_filter($candidates, static fn ($v) => $v !== '')));
+};
+
 // Registrasi hanya bisa membuat akun pelanggan. Akun karyawan dibuat oleh admin.
-Route::post('/register', function (Request $request) use ($resolveAuthChannel) {
+Route::post('/register', function (Request $request) use ($resolveAuthChannel, $normalizeEmailInput, $normalizePhoneInput) {
+    $request->merge([
+        'name' => trim((string) $request->input('name', '')),
+        'email' => $normalizeEmailInput($request->input('email')),
+        'phone' => $normalizePhoneInput($request->input('phone')),
+    ]);
     $validated = $request->validate([
         'name' => ['required', 'string', 'max:120'],
         'email' => ['nullable', 'email', 'max:190', 'unique:users,email'],
@@ -1047,6 +1087,9 @@ Route::post('/register', function (Request $request) use ($resolveAuthChannel) {
     ]);
     if (blank($validated['email'] ?? null) && blank($validated['phone'] ?? null)) {
         return response()->json(['success' => false, 'message' => 'Email atau nomor HP wajib diisi.'], 422);
+    }
+    if (!empty($validated['email']) && DB::table('users')->whereRaw('LOWER(TRIM(email)) = ?', [$validated['email']])->exists()) {
+        throw ValidationException::withMessages(['email' => ['Email sudah terdaftar.']]);
     }
     $user = User::create([
         'name' => $validated['name'], 'email' => $validated['email'] ?? null,
@@ -1060,14 +1103,31 @@ Route::post('/register', function (Request $request) use ($resolveAuthChannel) {
     ], 201);
 })->middleware('throttle:5,1');
 
-Route::post('/login', function (Request $request) use ($resolveAuthChannel) {
+Route::post('/login', function (Request $request) use ($resolveAuthChannel, $cleanAuthText, $phoneLookupCandidates) {
     $validated = $request->validate([
         'identifier' => ['required', 'string', 'max:190'],
         'password' => ['required', 'string'],
         'channel' => ['nullable', 'in:app,web'],
     ]);
-    $user = User::query()->where('email', $validated['identifier'])->orWhere('phone', $validated['identifier'])->first();
-    if (!$user || !$user->password_hash || !Hash::check($validated['password'], $user->password_hash)) {
+    $identifier = $cleanAuthText($validated['identifier']);
+    $emailLookup = mb_strtolower($identifier);
+    $phoneCandidates = $phoneLookupCandidates($identifier);
+    $user = $identifier === ''
+        ? null
+        : User::query()
+            ->whereRaw('LOWER(TRIM(email)) = ?', [$emailLookup])
+            ->orWhereIn('phone', $phoneCandidates)
+            ->first();
+    $passwordMatches = false;
+    if ($user && !empty($user->password_hash)) {
+        try {
+            $passwordMatches = Hash::check($validated['password'], $user->password_hash);
+        } catch (\RuntimeException) {
+            // Non-bcrypt legacy/manual hashes must return clean 401 rather than 500.
+            $passwordMatches = false;
+        }
+    }
+    if (!$passwordMatches) {
         return response()->json(['success' => false, 'message' => 'Email/nomor HP atau password salah.'], 401);
     }
     $tokenName = $resolveAuthChannel($request) === 'web' ? 'web-order' : 'android-app';
@@ -1090,9 +1150,9 @@ Route::post('/login', function (Request $request) use ($resolveAuthChannel) {
         'token' => $token,
         'user' => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'phone' => $user->phone, 'role' => $user->role, 'coin_balance' => (int) ($user->coin_balance ?? 0)],
     ]);
-})->middleware('throttle:8,1');
+})->middleware('throttle:20,1');
 
-Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $loadOrders, $placeOrder, $assertInventoryUnlocked, $assertBusinessDayOpen, $deductOrderInventory, $handleMenuImageUpload, $createAdminMenuItem, $updateAdminMenuItem, $calculateOrderCoinsEarned, $coinMinOrderRupiah, $coinsPerThreshold, $rupiahPerCoin) {
+Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $loadOrders, $placeOrder, $assertInventoryUnlocked, $assertBusinessDayOpen, $deductOrderInventory, $handleMenuImageUpload, $createAdminMenuItem, $updateAdminMenuItem, $calculateOrderCoinsEarned, $coinMinOrderRupiah, $coinsPerThreshold, $rupiahPerCoin, $normalizeEmailInput, $normalizePhoneInput) {
     Route::get('/user', function (Request $request) {
         $user = $request->user();
         return response()->json(['success' => true, 'user' => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'phone' => $user->phone, 'role' => $user->role, 'coin_balance' => (int) ($user->coin_balance ?? 0)]]);
@@ -1298,7 +1358,7 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
         });
     });
     Route::post('/staff/orders/{orderNumber}/complete', function (Request $request, string $orderNumber) use ($denyUnlessRole) {
-        if ($deny = $denyUnlessRole($request, ['barista', 'chef', 'admin'])) return $deny;
+        if ($deny = $denyUnlessRole($request, ['cashier', 'barista', 'chef', 'admin'])) return $deny;
         return DB::transaction(function () use ($orderNumber, $request) {
             $order = DB::table('orders')->where('order_number', $orderNumber)->lockForUpdate()->first();
             if (!$order) return response()->json(['success' => false, 'message' => 'Pesanan tidak ditemukan.'], 404);
@@ -1316,7 +1376,10 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
                 'updated_at' => now('Asia/Jakarta'),
             ]);
             DB::table('staff_order_events')->insertOrIgnore(['user_id' => $request->user()->id, 'order_id' => $order->id, 'action' => 'completed', 'occurred_at' => now('Asia/Jakarta')]);
-            return response()->json(['success' => true, 'message' => 'Pesanan selesai diracik dan siap diantar ke pelanggan.']);
+            $message = in_array($request->user()->role, ['cashier', 'admin'], true)
+                ? 'Pesanan divalidasi siap disajikan dan akan segera diantar ke pelanggan.'
+                : 'Pesanan selesai diracik dan siap diantar ke pelanggan.';
+            return response()->json(['success' => true, 'message' => $message]);
         });
     });
 
@@ -1537,14 +1600,22 @@ Route::middleware('auth:sanctum')->group(function () use ($denyUnlessRole, $load
         return response()->json(['success' => true, 'data' => $rows]);
     });
 
-    Route::post('/admin/staff', function (Request $request) use ($denyUnlessRole) {
+    Route::post('/admin/staff', function (Request $request) use ($denyUnlessRole, $normalizeEmailInput, $normalizePhoneInput) {
         if ($deny = $denyUnlessRole($request, ['admin'])) return $deny;
+        $request->merge([
+            'name' => trim((string) $request->input('name', '')),
+            'email' => $normalizeEmailInput($request->input('email')),
+            'phone' => $normalizePhoneInput($request->input('phone')),
+        ]);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'], 'email' => ['nullable', 'email', 'max:190', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30', 'unique:users,phone'], 'password' => ['required', 'string', 'min:8'],
             'role' => ['required', 'in:cashier,waiter,barista,chef,supervisor'],
         ]);
         if (blank($data['email'] ?? null) && blank($data['phone'] ?? null)) return response()->json(['success' => false, 'message' => 'Email atau nomor HP wajib diisi.'], 422);
+        if (!empty($data['email']) && DB::table('users')->whereRaw('LOWER(TRIM(email)) = ?', [$data['email']])->exists()) {
+            throw ValidationException::withMessages(['email' => ['Email sudah terdaftar.']]);
+        }
         $user = User::create([
             'name' => $data['name'], 'email' => $data['email'] ?? null, 'phone' => $data['phone'] ?? null,
             'password_hash' => Hash::make($data['password']), 'role' => $data['role'],
