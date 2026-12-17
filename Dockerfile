@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libzip-dev \
         unzip \
     && docker-php-ext-install -j$(nproc) pdo_mysql bcmath opcache zip \
-    && a2enmod rewrite \
+    && a2enmod rewrite headers \
     && rm -rf /var/lib/apt/lists/*
 
 ENV PORT=10000
@@ -25,6 +25,8 @@ RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && sed -ri 's/<VirtualHost \*:80>/<VirtualHost *:${PORT}>/' /etc/apache2/sites-available/000-default.conf \
     && printf '%s\n' \
         'ServerName localhost' \
+        'ServerTokens Prod' \
+        'ServerSignature Off' \
         '<Directory /var/www/html/public>' \
         '    Options -Indexes +FollowSymLinks' \
         '    AllowOverride All' \

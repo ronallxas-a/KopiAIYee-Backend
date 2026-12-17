@@ -3,62 +3,73 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F6E9D9">
   <title>QR Code Pesan Web — Kopi A/I</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/tokens.css?v=20261218">
   <style>
     :root {
-      --canvas: #F7F4F0;
-      --paper: #FFF9F2;
+      --canvas: var(--kopi-cream-300);
+      --paper: var(--kopi-cream-50);
       --card: #FFFFFF;
-      --border: #E4D5C5;
-      --ink: #211812;
-      --brown: #59351F;
-      --gold: #C4925E;
-      --muted: #806B5E;
-      --cream: #F1E4D2;
-      --green: #2E7D32;
-      --green-soft: #E8F5E9;
+      --border: var(--kopi-border-warm);
+      --ink: var(--kopi-ink-900);
+      --brown: var(--kopi-brown-700);
+      --caramel: var(--kopi-caramel-600);
+      --gold: #F5C38A;
+      --muted: var(--kopi-muted-700);
+      --cream: var(--kopi-cream-200);
+      --green: var(--status-ok-fg);
+      --green-soft: var(--status-ok-bg);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: var(--font-sans);
       background: var(--canvas);
       color: var(--ink);
       min-height: 100vh;
       padding: 20px 16px 40px;
     }
+    button:focus-visible, a:focus-visible, input:focus-visible {
+      outline: 2.5px solid var(--caramel);
+      outline-offset: 2px;
+    }
     .wrap { max-width: 780px; margin: 0 auto; display: grid; gap: 18px; }
     .topbar {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
       background: var(--ink); color: var(--paper); padding: 16px 20px; border-radius: 18px;
     }
-    .brand h1 { font-family: Georgia, "Times New Roman", serif; font-size: 20px; }
-    .brand p { font-size: 12px; color: #D6C2AF; margin-top: 2px; }
+    .brand h1 { font-family: var(--font-display); font-size: 21px; }
+    .brand p { font-size: 12px; color: #E2CFC0; margin-top: 2px; }
     .link-btn {
-      display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px;
-      border-radius: 12px; background: var(--gold); color: var(--ink);
-      text-decoration: none; font-weight: 700; font-size: 13px; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; min-height: 44px;
+      border-radius: 999px; background: var(--gold); color: var(--ink);
+      text-decoration: none; font-weight: 800; font-size: 13px; white-space: nowrap;
     }
     .panel {
-      background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 18px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 18px;
+      box-shadow: var(--shadow-warm-sm);
     }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
     label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
     input {
-      width: 100%; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--border);
-      background: var(--paper); color: var(--ink); font-size: 14px; outline: none;
+      width: 100%; padding: 11px 13px; min-height: 44px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--paper); color: var(--ink); font-size: 14px; outline: none; font-family: inherit;
     }
-    input:focus { border-color: var(--brown); }
+    input:focus { border-color: var(--caramel); }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .chip {
       border: 1px solid var(--border); background: var(--paper); color: var(--ink);
-      padding: 7px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+      padding: 8px 14px; min-height: 40px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit;
     }
-    .chip.active { background: var(--brown); color: #fff; border-color: var(--brown); }
+    .chip.active { background: var(--caramel); color: #fff; border-color: var(--caramel); }
     .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
     .btn {
-      border: none; border-radius: 12px; padding: 11px 16px; font-size: 13px; font-weight: 700;
-      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+      border: none; border-radius: 999px; padding: 11px 18px; min-height: 44px; font-size: 13px; font-weight: 700;
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font-family: inherit;
     }
     .btn-primary { background: var(--brown); color: #fff; }
     .btn-secondary { background: var(--cream); color: var(--ink); border: 1px solid var(--border); }
@@ -66,19 +77,19 @@
     .tent-card {
       background: var(--paper); border: 2px solid var(--brown); border-radius: 24px;
       padding: 28px 24px; text-align: center; max-width: 400px; margin: 0 auto;
-      box-shadow: 0 10px 28px rgba(33, 24, 18, 0.08);
+      box-shadow: var(--shadow-warm-md);
     }
     .tent-badge {
       display: inline-block; background: var(--ink); color: var(--gold);
       padding: 5px 14px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em;
     }
     .tent-title {
-      font-family: Georgia, "Times New Roman", serif; font-size: 26px; margin-top: 12px; color: var(--ink);
+      font-family: var(--font-display); font-size: 26px; margin-top: 12px; color: var(--ink);
     }
-    .tent-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .tent-sub { font-size: 13px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
     .table-pill {
       display: inline-block; margin-top: 12px; padding: 6px 16px; border-radius: 999px;
-      background: var(--cream); border: 1px solid var(--gold); color: var(--brown);
+      background: var(--kopi-caramel-100); border: 1px solid rgba(173, 84, 26, 0.35); color: var(--brown);
       font-weight: 800; font-size: 14px;
     }
     .qr-box {
@@ -88,13 +99,16 @@
     }
     .qr-box svg { width: 100%; height: 100%; display: block; }
     .url-text {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px;
+      font-family: var(--font-mono); font-size: 11px;
       color: var(--muted); word-break: break-all; background: #fff;
       border: 1px dashed var(--border); padding: 8px 10px; border-radius: 10px;
     }
     .app-note {
       margin-top: 14px; padding: 10px 12px; border-radius: 12px;
-      background: var(--green-soft); color: var(--green); font-size: 11px; line-height: 1.5; font-weight: 600;
+      background: var(--green-soft); color: var(--green); font-size: 11.5px; line-height: 1.5; font-weight: 600;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
     }
     @media print {
       body { background: #fff; padding: 0; }
@@ -141,7 +155,7 @@
         <button type="button" class="btn btn-secondary" id="copyBtn">Salin Link</button>
         <a class="btn btn-secondary" id="previewBtn" href="/order" target="_blank" rel="noopener">Tes Link di Tab Baru</a>
       </div>
-      <div class="status" id="copyStatus"></div>
+      <div class="status" id="copyStatus" role="status" aria-live="polite"></div>
     </section>
 
     <article class="tent-card">

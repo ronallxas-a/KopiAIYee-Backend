@@ -12,15 +12,35 @@
     "routes": [
         {
             "src": "/storage/menus/(.*)",
-            "dest": "/menus/$1"
+            "dest": "/menus/$1",
+            "headers": {
+                "Cache-Control": "public, max-age=31536000, immutable",
+                "X-Content-Type-Options": "nosniff"
+            }
+        },
+        {
+            "src": "/menus/(.*)",
+            "dest": "/menus/$1",
+            "headers": {
+                "Cache-Control": "public, max-age=31536000, immutable",
+                "X-Content-Type-Options": "nosniff"
+            }
         },
         {
             "src": "/(js|build|css|images)/(.*)",
-            "dest": "/$1/$2"
+            "dest": "/$1/$2",
+            "headers": {
+                "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+                "X-Content-Type-Options": "nosniff"
+            }
         },
         {
             "src": "/(favicon\\.ico|robots\\.txt)",
-            "dest": "/$1"
+            "dest": "/$1",
+            "headers": {
+                "Cache-Control": "public, max-age=86400",
+                "X-Content-Type-Options": "nosniff"
+            }
         },
         {
             "src": "/(.*)",

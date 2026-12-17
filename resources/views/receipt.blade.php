@@ -3,25 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F6E9D9">
   <title>Struk {{ $order->order_number }} — Kopi A/I</title>
+  <link rel="stylesheet" href="/css/tokens.css?v=20261218">
   <style>
     :root {
-      --bg: #F3ECE4;
+      --bg: var(--kopi-cream-300);
       --paper: #FFFFFF;
-      --ink: #1C1612;
-      --muted: #6C5A4E;
-      --brown: #59351F;
-      --border: #D9C9B8;
-      --green: #1E6E33;
-      --green-bg: #E8F5E9;
-      --orange: #C74B00;
-      --orange-bg: #FFF3E0;
-      --red: #B71C1C;
-      --red-bg: #FFEBEE;
+      --ink: var(--kopi-ink-900);
+      --muted: var(--kopi-muted-700);
+      --brown: var(--kopi-brown-700);
+      --border: var(--kopi-border-warm);
+      --green: var(--status-ok-fg);
+      --green-bg: var(--status-ok-bg);
+      --orange: #9A3F06;
+      --orange-bg: #FFF1E3;
+      --red: var(--status-danger-fg);
+      --red-bg: var(--status-danger-bg);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-family: var(--font-sans);
       background: var(--bg);
       color: var(--ink);
       padding: 18px 12px 32px;
@@ -29,6 +31,11 @@
       flex-direction: column;
       align-items: center;
       gap: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+    button:focus-visible, a:focus-visible {
+      outline: 2.5px solid var(--kopi-caramel-600);
+      outline-offset: 2px;
     }
     .actions {
       width: 100%;
@@ -40,14 +47,18 @@
     .btn {
       flex: 1;
       min-width: 135px;
+      min-height: 44px;
       border: none;
-      border-radius: 12px;
-      padding: 12px 14px;
+      border-radius: 999px;
+      padding: 12px 16px;
       font-size: 13px;
       font-weight: 800;
       cursor: pointer;
       text-align: center;
       text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
     .btn-primary { background: var(--brown); color: #fff; }
     .btn-secondary { background: #fff; color: var(--brown); border: 1.5px solid var(--brown); }

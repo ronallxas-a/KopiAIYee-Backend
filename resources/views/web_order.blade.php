@@ -7,38 +7,41 @@
   <title>Kopi A/I — Pesan Lewat Web</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/tokens.css?v=20261218">
   <style>
     :root {
-      --canvas: #F6E9D9;
+      --canvas: var(--kopi-cream-300);
       --shell: rgba(255, 250, 244, 0.90);
       --sidebar: rgba(255, 245, 234, 0.95);
-      --paper: #FFFBF6;
+      --paper: var(--kopi-cream-50);
       --card: #FFFFFF;
-      --sand: #F4E6D6;
-      --cream: #F9EFE3;
-      --border: #EADACA;
-      --ink: #241911;
-      --brown: #8B5733;
-      --brown-deep: #6E4223;
-      --caramel: #C86A28;
-      --caramel-soft: #FDEBD9;
+      --sand: var(--kopi-cream-400);
+      --cream: var(--kopi-cream-200);
+      --border: var(--kopi-border-warm);
+      --ink: var(--kopi-ink-900);
+      --brown: var(--kopi-brown-600);
+      --brown-deep: var(--kopi-brown-700);
+      --caramel: var(--kopi-caramel-600);
+      --caramel-hover: var(--kopi-caramel-700);
+      --caramel-glow: var(--kopi-caramel-500);
+      --caramel-soft: var(--kopi-caramel-100);
       --gold: #D98A42;
       --peach: #F4D2B0;
-      --muted: #6E5A4C;
-      --green: #1E6B3A;
-      --green-soft: #E5F5EB;
-      --orange: #A64708;
+      --muted: var(--kopi-muted-700);
+      --green: var(--status-ok-fg);
+      --green-soft: var(--status-ok-bg);
+      --orange: #9A3F06;
       --orange-soft: #FFF1E3;
-      --blue: #1558B0;
-      --blue-soft: #E6F0FD;
-      --red: #B92626;
-      --red-soft: #FEECEC;
+      --blue: var(--status-info-fg);
+      --blue-soft: var(--status-info-bg);
+      --red: var(--status-danger-fg);
+      --red-soft: var(--status-danger-bg);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     ::selection { background: var(--caramel-soft); color: var(--ink); }
     body {
-      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-family: var(--font-sans);
       background:
         linear-gradient(180deg, rgba(250, 241, 230, 0.36), rgba(244, 229, 211, 0.46)),
         url('/images/menu-coffee-bg.jpg') repeat;
@@ -72,24 +75,26 @@
       box-shadow: 0 4px 12px rgba(184, 90, 30, 0.28);
     }
     .brand-title {
-      font-size: 17px; font-weight: 800; letter-spacing: -0.025em; color: var(--ink);
+      font-family: var(--font-display);
+      font-size: 19px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink);
+      line-height: 1.1;
     }
-    .brand-sub { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-top: 1px; flex-wrap: wrap; }
+    .brand-sub { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
     .table-tag {
-      background: var(--caramel-soft); color: var(--orange); border: 1px solid rgba(200, 106, 40, 0.35);
+      background: var(--caramel-soft); color: var(--orange); border: 1px solid rgba(173, 84, 26, 0.35);
       padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 10px;
     }
     .top-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
     .pill-btn {
       border: 1px solid var(--border); background: #fff;
-      color: var(--ink); padding: 7px 12px; border-radius: 999px;
+      color: var(--ink); padding: 9px 13px; min-height: 38px; border-radius: 999px;
       font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
       font-family: inherit;
     }
     .pill-btn:hover { background: var(--cream); }
     .pill-btn.user-pill { max-width: 118px; overflow: hidden; text-overflow: ellipsis; cursor: default; background: var(--cream); }
     .pill-btn.gold { background: var(--caramel); color: #fff; border-color: var(--caramel); }
-    .pill-btn.gold:hover { background: #B25B1E; }
+    .pill-btn.gold:hover { background: var(--caramel-hover); }
 
     /* Workspace Shell — transparent center so coffee doodle background stays visible around cards */
     .page-frame { max-width: 1280px; margin: 0 auto; padding: 14px 12px 24px; }
@@ -165,25 +170,27 @@
       width: 17px; height: 17px; color: var(--muted); pointer-events: none;
     }
     .search-box {
-      width: 100%; padding: 12px 16px 12px 42px; border-radius: 999px; border: 1px solid var(--border);
+      width: 100%; padding: 12px 16px 12px 42px; min-height: 46px; border-radius: 999px; border: 1px solid var(--border);
       background: #fff; color: var(--ink); font-size: 14px; outline: none; font-family: inherit;
       box-shadow: 0 4px 12px rgba(95, 58, 28, 0.05);
     }
-    .search-box::placeholder { color: #8A7464; }
-    .search-box:focus { border-color: var(--caramel); box-shadow: 0 0 0 3px rgba(200, 106, 40, 0.14); }
+    .search-box::placeholder { color: var(--kopi-placeholder-600); }
+    .search-box:focus { border-color: var(--caramel); box-shadow: 0 0 0 3px rgba(173, 84, 26, 0.16); }
     .stage-heading {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       margin: 4px 0 12px; flex-wrap: wrap;
     }
     .stage-heading h1 {
-      font-size: 24px; font-weight: 800; letter-spacing: -0.03em; color: var(--ink);
+      font-family: var(--font-display);
+      font-size: 26px; font-weight: 700; letter-spacing: -0.025em; color: var(--ink);
       text-shadow: 0 1px 12px rgba(255, 250, 244, 0.92);
     }
     .stage-count {
       font-size: 12px; font-weight: 700; color: var(--brown-deep);
-      background: rgba(255, 255, 255, 0.86); border: 1px solid var(--border);
-      padding: 4px 11px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.90); border: 1px solid var(--border);
+      padding: 5px 12px; border-radius: 999px;
     }
+    .stage-count:empty, .cat-row:empty { display: none; }
     .cat-row {
       display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px;
       scrollbar-width: none;
@@ -191,13 +198,13 @@
     .cat-row::-webkit-scrollbar { display: none; }
     .chip {
       border: 1px solid var(--border); background: #fff; color: var(--ink);
-      padding: 8px 16px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      padding: 9px 16px; min-height: 40px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
       white-space: nowrap; cursor: pointer; font-family: inherit;
     }
     .chip:hover { border-color: var(--caramel); background: var(--paper); }
     .chip.active {
       background: var(--caramel); color: #fff; border-color: var(--caramel);
-      box-shadow: 0 4px 12px rgba(200, 106, 40, 0.28);
+      box-shadow: 0 4px 12px rgba(173, 84, 26, 0.28);
     }
 
     /* Purr'Coffee Menu Cards */
@@ -248,11 +255,26 @@
     .stock-txt.low { color: var(--red); }
     .add-btn {
       border: none; background: var(--brown); color: #fff; border-radius: 999px;
-      padding: 8px 14px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit;
+      padding: 10px 15px; min-height: 40px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit;
       white-space: nowrap;
     }
     .add-btn:hover { background: var(--brown-deep); }
     .add-btn:disabled { background: var(--red-soft); color: var(--red); cursor: not-allowed; }
+    .menu-card.skeleton-card { pointer-events: none; }
+    .menu-card.skeleton-card:hover { transform: none; box-shadow: 0 10px 26px rgba(74, 44, 21, 0.11); }
+    .sk-thumb { aspect-ratio: 4 / 3; border-radius: 14px; }
+    .sk-line { height: 13px; margin-top: 8px; }
+    .sk-line.short { width: 58%; height: 11px; }
+    .sk-row { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; gap: 8px; }
+    .sk-pill { width: 64px; height: 22px; border-radius: 999px; }
+    .sk-btn { width: 86px; height: 36px; border-radius: 999px; }
+    .modal-error {
+      display: none; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px;
+      background: var(--red-soft); color: var(--red); border: 1px solid rgba(153, 27, 27, 0.25);
+      font-size: 12.5px; font-weight: 700; line-height: 1.45;
+    }
+    .modal-error.show { display: block; }
+    .inline-check { width: 15px; height: 15px; vertical-align: -2px; margin-right: 4px; flex-shrink: 0; }
 
     /* Desktop 3-column Purr'Coffee Frame */
     @media (min-width: 1080px) {
@@ -361,8 +383,8 @@
       .aside-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
       .aside-qty { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
       .aside-qty button {
-        width: 24px; height: 24px; border-radius: 8px; border: 1px solid var(--border);
-        background: var(--cream); color: var(--ink); font-weight: 800; font-size: 13px; cursor: pointer;
+        width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--border);
+        background: var(--cream); color: var(--ink); font-weight: 800; font-size: 14px; cursor: pointer;
       }
       .aside-qty strong { font-size: 12px; min-width: 14px; text-align: center; }
       .aside-empty {
@@ -451,26 +473,27 @@
     .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
     .sheet-head h3 { font-size: 18px; font-weight: 800; color: var(--ink); letter-spacing: -0.02em; }
     .close-x {
-      width: 34px; height: 34px; border-radius: 999px; border: 1px solid var(--border);
-      background: #fff; color: var(--ink); font-size: 18px; cursor: pointer;
+      width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--border);
+      background: #fff; color: var(--ink); font-size: 20px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
     .field { margin-bottom: 11px; }
     .field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
     .field input, .field textarea {
-      width: 100%; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--border);
+      width: 100%; padding: 11px 13px; min-height: 44px; border-radius: 12px; border: 1px solid var(--border);
       background: #fff; color: var(--ink); font-size: 14px; outline: none; font-family: inherit;
     }
-    .field input:focus, .field textarea:focus { border-color: var(--caramel); box-shadow: 0 0 0 3px rgba(200, 106, 40, 0.14); }
+    .field input:focus, .field textarea:focus { border-color: var(--caramel); box-shadow: 0 0 0 3px rgba(173, 84, 26, 0.16); }
     .opt-group { display: flex; flex-wrap: wrap; gap: 8px; }
     .primary-btn {
       width: 100%; border: none; border-radius: 999px; background: var(--brown); color: #fff;
-      padding: 13px 16px; font-size: 14px; font-weight: 800; cursor: pointer; font-family: inherit;
+      padding: 13px 16px; min-height: 46px; font-size: 14px; font-weight: 800; cursor: pointer; font-family: inherit;
     }
     .primary-btn:hover { background: var(--brown-deep); }
     .primary-btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .qty-row { display: flex; align-items: center; gap: 12px; }
     .qty-btn {
-      width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border);
+      width: 42px; height: 42px; border-radius: 11px; border: 1px solid var(--border);
       background: #fff; font-size: 18px; font-weight: 800; cursor: pointer; color: var(--ink);
     }
     .dest-card {
@@ -525,6 +548,7 @@
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#mainContent">Lewati ke katalog menu</a>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand-row">
@@ -581,7 +605,14 @@
         <div class="side-auth" id="sideAuthActions"></div>
       </aside>
 
-      <main class="container">
+      <main class="container" id="mainContent" tabindex="-1">
+        <div class="offline-banner" id="offlineBanner" role="status" aria-live="polite">
+          <span class="offline-banner-lead">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/></svg>
+            <span>Koneksi internet terputus. Menu yang sudah termuat tetap dapat dilihat.</span>
+          </span>
+          <button type="button" class="pill-btn" id="offlineRetryBtn">Coba Lagi</button>
+        </div>
         <section class="app-banner" aria-label="Unduh Aplikasi Android Kopi A/I">
           <div class="app-banner-main">
             <div class="app-banner-icon" aria-hidden="true">
@@ -605,29 +636,27 @@
           </a>
         </section>
 
-        <div class="alert" id="alertBox">
+        <div class="alert" id="alertBox" role="status" aria-live="polite">
           <span id="alertText"></span>
-          <button type="button" onclick="hideAlert()">Tutup</button>
+          <button type="button" onclick="hideAlert()" aria-label="Tutup notifikasi">Tutup</button>
         </div>
 
-        <nav class="tabs">
-          <button type="button" class="tab-btn active" id="tabMenuBtn">Katalog Menu</button>
-          <button type="button" class="tab-btn" id="tabOrdersBtn">Pesanan &amp; Struk</button>
+        <nav class="tabs" aria-label="Navigasi tampilan">
+          <button type="button" class="tab-btn active" id="tabMenuBtn" aria-pressed="true">Katalog Menu</button>
+          <button type="button" class="tab-btn" id="tabOrdersBtn" aria-pressed="false">Pesanan &amp; Struk</button>
         </nav>
 
         <section id="menuSection">
           <div class="search-bar-wrap">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input type="search" id="searchInput" class="search-box" placeholder="Cari kopi, non-kopi, makanan...">
+            <input type="search" id="searchInput" class="search-box" aria-label="Cari menu Kopi A/I" placeholder="Cari kopi, non-kopi, makanan...">
           </div>
           <div class="stage-heading">
             <h1>Menu Kopi A/I</h1>
-            <span class="stage-count" id="menuCountLabel"></span>
+            <span class="stage-count" id="menuCountLabel" aria-live="polite"></span>
           </div>
-          <div class="cat-row" id="categoryRow"></div>
-          <div class="menu-grid" id="menuGrid">
-            <div class="empty-state" style="grid-column:1/-1;">Memuat katalog menu...</div>
-          </div>
+          <div class="cat-row" id="categoryRow" role="group" aria-label="Filter kategori menu"></div>
+          <div class="menu-grid" id="menuGrid" aria-busy="true"></div>
         </section>
 
         <section id="ordersSection" style="display:none;">
@@ -671,11 +700,11 @@
   </button>
 
   <!-- Options Modal -->
-  <div class="overlay" id="optionsOverlay">
+  <div class="overlay" id="optionsOverlay" role="dialog" aria-modal="true" aria-labelledby="optTitle">
     <div class="sheet">
       <div class="sheet-head">
         <h3 id="optTitle">Pilih Opsi</h3>
-        <button type="button" class="close-x" onclick="closeModal('optionsOverlay')">&times;</button>
+        <button type="button" class="close-x" aria-label="Tutup dialog opsi menu" onclick="closeModal('optionsOverlay')">&times;</button>
       </div>
       <p id="optPrice" style="font-weight:800; color:var(--brown); margin-bottom:12px;"></p>
       <div class="field" id="optTempWrap" style="display:none;">
@@ -685,16 +714,16 @@
       <div class="field" id="optCupWrap" style="display:none;">
         <label>Pilihan Cup (jika Takeaway)</label>
         <div class="opt-group" id="optCupChips">
-          <button type="button" class="chip active" data-cup="regular">Cup Biasa (+Rp 0)</button>
-          <button type="button" class="chip" data-cup="premium">Cup Premium (+Rp 2.500)</button>
+          <button type="button" class="chip active" data-cup="regular" aria-pressed="true">Cup Biasa (+Rp 0)</button>
+          <button type="button" class="chip" data-cup="premium" aria-pressed="false">Cup Premium (+Rp 2.500)</button>
         </div>
       </div>
       <div class="field">
         <label>Jumlah</label>
         <div class="qty-row">
-          <button type="button" class="qty-btn" id="optQtyMinus">&minus;</button>
-          <strong id="optQtyVal" style="font-size:16px; min-width:26px; text-align:center;">1</strong>
-          <button type="button" class="qty-btn" id="optQtyPlus">+</button>
+          <button type="button" class="qty-btn" id="optQtyMinus" aria-label="Kurangi jumlah">&minus;</button>
+          <strong id="optQtyVal" style="font-size:16px; min-width:26px; text-align:center;" aria-live="polite">1</strong>
+          <button type="button" class="qty-btn" id="optQtyPlus" aria-label="Tambah jumlah">+</button>
         </div>
       </div>
       <div class="field">
@@ -706,12 +735,13 @@
   </div>
 
   <!-- Checkout Modal -->
-  <div class="overlay" id="checkoutOverlay">
+  <div class="overlay" id="checkoutOverlay" role="dialog" aria-modal="true" aria-labelledby="checkoutModalTitle">
     <div class="sheet">
       <div class="sheet-head">
-        <h3>Keranjang &amp; Checkout Web</h3>
-        <button type="button" class="close-x" onclick="closeModal('checkoutOverlay')">&times;</button>
+        <h3 id="checkoutModalTitle">Keranjang &amp; Checkout Web</h3>
+        <button type="button" class="close-x" aria-label="Tutup keranjang dan checkout" onclick="closeModal('checkoutOverlay')">&times;</button>
       </div>
+      <div class="modal-error" id="checkoutError" role="alert"></div>
 
       <div id="cartItemsList"></div>
 
@@ -764,12 +794,13 @@
   </div>
 
   <!-- Optional Auth Modal -->
-  <div class="overlay" id="authOverlay">
+  <div class="overlay" id="authOverlay" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
     <div class="sheet">
       <div class="sheet-head">
         <h3 id="authModalTitle">Masuk Akun (Opsional)</h3>
-        <button type="button" class="close-x" onclick="closeModal('authOverlay')">&times;</button>
+        <button type="button" class="close-x" aria-label="Tutup dialog akun" onclick="closeModal('authOverlay')">&times;</button>
       </div>
+      <div class="modal-error" id="authError" role="alert"></div>
       <div class="web-price-note" style="margin-top:0;">
         Login bersifat <strong>opsional</strong> — Anda tetap bisa memesan, membayar, dan mengunduh struk tanpa akun. Masuk jika ingin riwayat pesanan tersimpan di akun Anda.
       </div>
@@ -976,12 +1007,45 @@
         const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
       }
+      const modalTriggers = new Map();
+      function showModalError(elId, msg) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.textContent = msg || '';
+        el.classList.toggle('show', !!msg);
+      }
+      function updateOfflineBanner() {
+        const banner = document.getElementById('offlineBanner');
+        if (banner) banner.classList.toggle('show', navigator.onLine === false);
+      }
       window.closeModal = function (id) {
-        document.getElementById(id).classList.remove('open');
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('open');
+        const trigger = modalTriggers.get(id);
+        modalTriggers.delete(id);
+        if (trigger && typeof trigger.focus === 'function') trigger.focus();
       };
       function openModal(id) {
-        document.getElementById(id).classList.add('open');
+        const el = document.getElementById(id);
+        if (!el) return;
+        modalTriggers.set(id, document.activeElement);
+        if (id === 'checkoutOverlay') showModalError('checkoutError', '');
+        if (id === 'authOverlay') showModalError('authError', '');
+        el.classList.add('open');
+        const firstFocusable = el.querySelector('input:not([type="hidden"]):not(:disabled), button:not(.close-x):not(:disabled), textarea:not(:disabled)');
+        if (firstFocusable) setTimeout(() => firstFocusable.focus(), 40);
       }
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const openModals = Array.from(document.querySelectorAll('.overlay.open'));
+        if (openModals.length) closeModal(openModals[openModals.length - 1].id);
+      });
+      document.querySelectorAll('.overlay').forEach((overlay) => {
+        overlay.addEventListener('click', (e) => {
+          if (e.target === overlay) closeModal(overlay.id);
+        });
+      });
 
       async function api(path, opts) {
         const headers = Object.assign({
@@ -997,8 +1061,10 @@
         const res = await fetch('/api' + path, Object.assign({}, opts, { headers }));
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          let errMsg = data.message || 'Permintaan gagal (' + res.status + ')';
-          if (data.errors) {
+          let errMsg = res.status >= 500
+            ? 'Server sedang tidak dapat dijangkau. Coba muat ulang beberapa saat lagi.'
+            : (data.message || 'Permintaan gagal (' + res.status + ')');
+          if (res.status < 500 && data.errors) {
             const first = Object.values(data.errors).flat()[0];
             if (first) errMsg = first;
           }
@@ -1018,8 +1084,8 @@
         const row = document.getElementById('categoryRow');
         const names = ['Semua', ...state.categories.map((c) => c.name)];
         row.innerHTML = names.map((name) => {
-          const active = state.selectedCategory === name ? ' active' : '';
-          return `<button type="button" class="chip${active}" data-cat="${esc(name)}">${esc(name)}</button>`;
+          const isActive = state.selectedCategory === name;
+          return `<button type="button" class="chip${isActive ? ' active' : ''}" data-cat="${esc(name)}" aria-pressed="${isActive}">${esc(name)}</button>`;
         }).join('');
         row.querySelectorAll('.chip').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -1030,8 +1096,44 @@
         });
       }
 
+      const CHECK_SVG = '<svg class="inline-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+      const CUP_SVG = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/></svg>';
+
+      function renderMenuSkeleton() {
+        const grid = document.getElementById('menuGrid');
+        if (!grid) return;
+        grid.setAttribute('aria-busy', 'true');
+        grid.innerHTML = Array.from({ length: 6 }, () => `
+          <div class="menu-card skeleton-card" aria-hidden="true">
+            <div class="menu-thumb-pad"><div class="skeleton sk-thumb"></div></div>
+            <div class="menu-body">
+              <div class="skeleton sk-line"></div>
+              <div class="skeleton sk-line short"></div>
+              <div class="sk-row">
+                <div class="skeleton sk-pill"></div>
+                <div class="skeleton sk-btn"></div>
+              </div>
+            </div>
+          </div>`).join('');
+      }
+
+      function renderCatalogError(msg) {
+        const grid = document.getElementById('menuGrid');
+        if (!grid) return;
+        grid.removeAttribute('aria-busy');
+        grid.innerHTML = `
+          <div class="empty-state" style="grid-column:1/-1;">
+            <p style="font-weight:800;color:var(--ink);margin-bottom:6px;">Katalog menu gagal dimuat</p>
+            <p style="margin-bottom:14px;">${esc(msg || 'Periksa koneksi internet Anda lalu coba muat ulang.')}</p>
+            <button type="button" class="primary-btn" style="max-width:220px;" id="retryCatalogBtn">Coba Muat Ulang</button>
+          </div>`;
+        const retryBtn = document.getElementById('retryCatalogBtn');
+        if (retryBtn) retryBtn.addEventListener('click', loadCatalog);
+      }
+
       function renderMenus() {
         const grid = document.getElementById('menuGrid');
+        grid.removeAttribute('aria-busy');
         const q = state.search.trim().toLowerCase();
         const filtered = state.menus.filter((m) => {
           const catOk = state.selectedCategory === 'Semua' || m.category_name === state.selectedCategory;
@@ -1041,17 +1143,33 @@
         const countLbl = document.getElementById('menuCountLabel');
         if (countLbl) countLbl.textContent = filtered.length + ' menu tersedia';
         if (!filtered.length) {
-          grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">Tidak ada menu yang cocok.</div>`;
+          const hasFilter = !!q || state.selectedCategory !== 'Semua';
+          grid.innerHTML = hasFilter
+            ? `<div class="empty-state" style="grid-column:1/-1;">
+                 <p style="font-weight:800;color:var(--ink);margin-bottom:6px;">Tidak ada menu yang cocok</p>
+                 <p style="margin-bottom:14px;">Coba kata kunci lain atau hapus filter kategori yang aktif.</p>
+                 <button type="button" class="primary-btn" style="max-width:230px;" id="resetMenuFilterBtn">Reset Pencarian &amp; Filter</button>
+               </div>`
+            : `<div class="empty-state" style="grid-column:1/-1;">Belum ada menu yang tersedia saat ini.</div>`;
+          const resetBtn = document.getElementById('resetMenuFilterBtn');
+          if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+              state.search = '';
+              state.selectedCategory = 'Semua';
+              document.getElementById('searchInput').value = '';
+              renderCategories();
+              renderMenus();
+            });
+          }
           return;
         }
-        const cupSvg = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/></svg>';
         grid.innerHTML = filtered.map((m) => {
           const stock = Number(m.stock || 0);
           const unavailable = Number(m.is_available) === 0 || stock <= 0;
           const img = m.image_url || (m.image_urls && m.image_urls[0]) || '';
           const thumb = img
-            ? `<img src="${esc(img)}" alt="${esc(m.name)}" loading="lazy">`
-            : `<span class="menu-placeholder">${cupSvg}</span>`;
+            ? `<img src="${esc(img)}" alt="${esc(m.name)}" loading="lazy" data-fallback-cup="1">`
+            : `<span class="menu-placeholder">${CUP_SVG}</span>`;
           const drink = isDrink(m);
           const temps = drink ? ((Array.isArray(m.temperature_options) && m.temperature_options.length) ? m.temperature_options : ['hot', 'cold']) : [];
           const pills = [
@@ -1081,6 +1199,14 @@
             </article>
           `;
         }).join('');
+        grid.querySelectorAll('img[data-fallback-cup]').forEach((imgEl) => {
+          imgEl.addEventListener('error', () => {
+            const holder = document.createElement('span');
+            holder.className = 'menu-placeholder';
+            holder.innerHTML = CUP_SVG;
+            imgEl.replaceWith(holder);
+          }, { once: true });
+        });
         grid.querySelectorAll('.add-btn:not(:disabled)').forEach((btn) => {
           btn.addEventListener('click', () => {
             const menu = state.menus.find((x) => Number(x.id) === Number(btn.dataset.id));
@@ -1319,8 +1445,8 @@
           let statusSection = '';
           if (isPaid && !isCancel) {
             statusSection = `
-              <div class="proof-box ok">
-                <strong>✓ Pembayaran Terpenuhi (LUNAS)</strong><br>
+                <div class="proof-box ok">
+                  <strong>${CHECK_SVG}Pembayaran Terpenuhi (LUNAS)</strong><br>
                 ${isDone ? 'Pesanan sudah selesai dan siap disajikan.' : 'Pesanan sudah masuk dapur/barista dan sedang diproses.'}
                 Struk belanja resmi sudah tersedia di bawah ini.
                 <div class="btn-row">
@@ -1368,7 +1494,7 @@
                   ${destHtml}
                   <input type="text" class="transfer-note-input" id="note-${esc(o.order_number)}" maxlength="200" placeholder="Nama pengirim / referensi transfer (opsional)" style="width:100%;margin-top:6px;padding:9px 10px;border-radius:10px;border:1px solid var(--border);font-size:12px;">
                   <div class="btn-row">
-                    <button type="button" class="sec-btn fill transfer-toggle-btn" data-order="${esc(o.order_number)}" data-token="${esc(o.receipt_token || '')}" data-done="1">✓ Tandai Sudah Transfer</button>
+                    <button type="button" class="sec-btn fill transfer-toggle-btn" data-order="${esc(o.order_number)}" data-token="${esc(o.receipt_token || '')}" data-done="1">${CHECK_SVG}Tandai Sudah Transfer</button>
                     <a class="sec-btn" href="${esc(receiptUrl)}" target="_blank" rel="noopener">Bukti Pesanan</a>
                   </div>
                 </div>`;
@@ -1433,6 +1559,7 @@
       }
 
       async function loadCatalog() {
+        if (!state.menus.length) renderMenuSkeleton();
         try {
           const [catRes, menuRes, destRes] = await Promise.all([
             api('/categories'),
@@ -1446,7 +1573,9 @@
           renderMenus();
           renderCartBar();
         } catch (err) {
-          showAlert(err.message || 'Gagal memuat katalog menu.', true);
+          const msg = err.message || 'Gagal memuat katalog menu.';
+          if (!state.menus.length) renderCatalogError(msg);
+          else showAlert(msg, true);
         }
       }
 
@@ -1518,8 +1647,12 @@
 
       function setTab(tab) {
         state.activeTab = tab;
-        document.getElementById('tabMenuBtn').classList.toggle('active', tab === 'menu');
-        document.getElementById('tabOrdersBtn').classList.toggle('active', tab === 'orders');
+        const tabMenu = document.getElementById('tabMenuBtn');
+        const tabOrders = document.getElementById('tabOrdersBtn');
+        tabMenu.classList.toggle('active', tab === 'menu');
+        tabOrders.classList.toggle('active', tab === 'orders');
+        tabMenu.setAttribute('aria-pressed', String(tab === 'menu'));
+        tabOrders.setAttribute('aria-pressed', String(tab === 'orders'));
         const sm = document.getElementById('sideTabMenuBtn');
         const so = document.getElementById('sideTabOrdersBtn');
         if (sm) sm.classList.toggle('active', tab === 'menu');
@@ -1670,17 +1803,20 @@
         const customerName = state.customerName.trim();
 
         if (isDineIn && !tableNumber) {
-          showAlert('Masukkan nomor meja untuk pesanan makan di tempat.', true);
+          showModalError('checkoutError', 'Masukkan nomor meja untuk pesanan makan di tempat.');
+          document.getElementById('coTable').focus();
           return;
         }
         if (!isDineIn && !customerName) {
-          showAlert('Masukkan nama pelanggan untuk pesanan takeaway.', true);
+          showModalError('checkoutError', 'Masukkan nama pelanggan untuk pesanan takeaway.');
+          document.getElementById('coName').focus();
           return;
         }
         if (state.paymentMethod === 'bank_transfer' && !state.transferDestId) {
-          showAlert('Pilih tujuan transfer yang tersedia.', true);
+          showModalError('checkoutError', 'Pilih tujuan transfer yang tersedia.');
           return;
         }
+        showModalError('checkoutError', '');
 
         const btn = document.getElementById('submitOrderBtn');
         btn.disabled = true;
@@ -1721,6 +1857,7 @@
           setTab('orders');
           showAlert(res.message || `Pesanan ${res.data.order_number} berhasil masuk ke antrean.`, false);
         } catch (err) {
+          showModalError('checkoutError', err.message || 'Gagal membuat pesanan.');
           showAlert(err.message || 'Gagal membuat pesanan.', true);
         } finally {
           btn.disabled = !state.cart.length;
@@ -1766,7 +1903,7 @@
           showAlert(welcomeMsg, false);
           loadOrders();
         } catch (err) {
-          showAlert(err.message || 'Login gagal.', true);
+          showModalError('authError', err.message || 'Login gagal.');
         } finally {
           btn.disabled = false;
         }
@@ -1793,13 +1930,28 @@
           showAlert('Akun customer berhasil dibuat. Selamat memesan!', false);
           if (state.activeTab === 'orders') loadOrders();
         } catch (err) {
-          showAlert(err.message || 'Registrasi gagal.', true);
+          showModalError('authError', err.message || 'Registrasi gagal.');
         } finally {
           btn.disabled = false;
         }
       });
 
       // Init
+      updateOfflineBanner();
+      window.addEventListener('offline', updateOfflineBanner);
+      window.addEventListener('online', () => {
+        updateOfflineBanner();
+        if (!state.menus.length) loadCatalog();
+        if (state.activeTab === 'orders') loadOrders();
+      });
+      const offlineRetryBtn = document.getElementById('offlineRetryBtn');
+      if (offlineRetryBtn) {
+        offlineRetryBtn.addEventListener('click', () => {
+          updateOfflineBanner();
+          loadCatalog();
+          if (state.activeTab === 'orders') loadOrders();
+        });
+      }
       renderAuthHeader();
       updateOrdersBadge();
       renderCartBar();

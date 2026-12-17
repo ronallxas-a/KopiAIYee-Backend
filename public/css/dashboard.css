@@ -1,43 +1,45 @@
 /* Kopi A/I Operations Workspace — Dark outer frame, crisp rounded canvas, warm amber accents. */
 :root {
   color-scheme: light;
-  --frame: #131417;
-  --frame-surface: #1D1F24;
-  --frame-border: #2A2D35;
+  --frame: var(--quantro-frame-900, #131417);
+  --frame-surface: var(--quantro-frame-800, #1D1F24);
+  --frame-border: var(--quantro-frame-700, #2A2D35);
   --frame-text: #F4F5F7;
   --frame-muted: #989DA8;
-  --canvas: #F6F7F9;
+  --canvas: var(--quantro-canvas-light, #F6F7F9);
   --surface: #FFFFFF;
   --field: #F9FAFB;
   --ink: #17191E;
-  --muted: #646B78;
-  --line: #E6E8EE;
-  --accent: #F59E0B;
+  --muted: #59606D; /* 5.90:1 on #F6F7F9 canvas, WCAG AA */
+  --line: var(--quantro-line-light, #E6E8EE);
+  --accent: var(--quantro-amber-500, #F59E0B);
+  --accent-ink: var(--quantro-amber-700, #B45309); /* 5.02:1 on #FFFFFF */
   --accent-soft: rgba(245, 158, 11, 0.14);
-  --sales: #E68A00;
+  --sales: #D97706;
   --hpp: #0284C7;
   --expense: #C026D3;
-  --ok-bg: #DCFCE7;
-  --ok-fg: #166534;
-  --info-bg: #DBEAFE;
-  --info-fg: #1E40AF;
-  --warn-bg: #FEF3C7;
-  --warn-fg: #92400E;
-  --danger-bg: #FEE2E2;
-  --danger-fg: #991B1B;
+  --ok-bg: var(--status-ok-bg, #DCFCE7);
+  --ok-fg: var(--status-ok-fg, #166534);
+  --info-bg: var(--status-info-bg, #DBEAFE);
+  --info-fg: var(--status-info-fg, #1E40AF);
+  --warn-bg: var(--status-warn-bg, #FEF3C7);
+  --warn-fg: var(--status-warn-fg, #92400E);
+  --danger-bg: var(--status-danger-bg, #FEE2E2);
+  --danger-fg: var(--status-danger-fg, #991B1B);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --frame: #0D0E11;
+  --frame: var(--quantro-frame-950, #0D0E11);
   --frame-surface: #181A20;
   --frame-border: #262932;
-  --canvas: #16181D;
-  --surface: #1E2128;
-  --field: #252932;
+  --canvas: var(--quantro-canvas-dark, #16181D);
+  --surface: var(--quantro-card-dark, #1E2128);
+  --field: var(--quantro-field-dark, #252932);
   --ink: #F2F4F8;
   --muted: #9CA3B2;
-  --line: #2E333E;
+  --line: var(--quantro-line-dark, #2E333E);
+  --accent-ink: var(--quantro-amber-400, #FBBF24);
   --sales: #FBBF24;
   --hpp: #38BDF8;
   --expense: #E879F9;
@@ -443,6 +445,9 @@ table {
   white-space: nowrap;
 }
 th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   padding: 11px 12px;
   font-size: 11px;
   text-transform: uppercase;
@@ -462,7 +467,19 @@ tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover td { background: var(--field); }
 td small { font-size: 11px; }
 td .actions { display: flex; gap: 6px; flex-wrap: wrap; }
-td button { padding: 6px 11px; font-size: 12px; border-radius: 8px; }
+td button { padding: 7px 12px; min-height: 36px; font-size: 12px; border-radius: 8px; }
+.state-panel {
+  text-align: center;
+  padding: 32px 20px;
+}
+.state-panel h2 { margin-bottom: 6px; }
+.state-panel p { color: var(--muted); margin-bottom: 16px; }
+.sk-kpi { height: 102px; border-radius: 16px; }
+.sk-table-row { height: 42px; margin-bottom: 10px; border-radius: 10px; }
+.table-search-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;
+}
+.table-search-bar input[type="search"] { margin-bottom: 0; }
 
 input, select, textarea {
   padding: 9px 12px;
@@ -621,7 +638,7 @@ dialog .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top
   .brand { font-size: 16px; }
   .profile-chip { max-width: 170px; padding: 4px 10px 4px 5px; }
   .profile-role { display: none; }
-  header button { padding: 7px 10px; font-size: 11.5px; }
+  header button { padding: 9px 11px; min-height: 40px; min-width: 40px; font-size: 11.5px; justify-content: center; }
   header button .btn-label { display: none; }
   .layout { display: block; padding: 0 10px 12px; }
   nav {
@@ -634,7 +651,7 @@ dialog .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top
     flex-direction: row;
     z-index: 18;
   }
-  nav button { flex: 0 0 auto; white-space: nowrap; padding: 8px 12px; gap: 7px; font-size: 12px; }
+  nav button { flex: 0 0 auto; white-space: nowrap; padding: 10px 13px; min-height: 42px; gap: 7px; font-size: 12px; }
   nav button svg { width: 15px; height: 15px; }
   main { padding: 18px 14px; border-radius: 16px; }
   h1 { font-size: 22px; }

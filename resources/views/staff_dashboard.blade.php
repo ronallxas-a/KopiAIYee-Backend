@@ -8,10 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/dashboard.css?v=20261214a">
+  <link rel="stylesheet" href="/css/tokens.css?v=20261218">
+  <link rel="stylesheet" href="/css/dashboard.css?v=20261218a">
   <script>document.documentElement.dataset.theme=localStorage.getItem('kopiai_theme')||'light';</script>
 </head>
 <body>
+  <a class="skip-link" href="#mainWorkspace">Lewati ke konten utama</a>
   <header>
     <div class="brand-wrap">
       <div class="brand-logo" aria-hidden="true">
@@ -44,7 +46,13 @@
   </header>
   <div class="layout">
     <nav id="nav" aria-label="Menu dashboard"></nav>
-    <main>
+    <main id="mainWorkspace" tabindex="-1">
+      <div class="offline-banner" id="offlineBanner" role="status" aria-live="polite">
+        <span class="offline-banner-lead">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/></svg>
+          <span>Koneksi terputus. Perubahan akan aktif kembali saat jaringan tersambung.</span>
+        </span>
+      </div>
       <div class="heading">
         <div>
           <h1 id="title">Dashboard</h1>
@@ -107,7 +115,9 @@
           throw Error('Sesi berakhir');
         }
         if (!res.ok || data.success === false) {
-          throw Error(data.message || 'Tidak dapat memuat data');
+          throw Error(res.status >= 500
+            ? 'Server sedang tidak dapat dijangkau. Coba muat ulang beberapa saat lagi.'
+            : (data.message || 'Tidak dapat memuat data'));
         }
         return data;
       }
@@ -115,11 +125,26 @@
       function table(headers, rows) {
         const bodyRows = rows.length
           ? rows.map(r => '<tr data-row="1">' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('') +
-            '<tr data-no-match="1" hidden><td colspan="' + headers.length + '" class="muted">Tidak ada data yang cocok dengan pencarian.</td></tr>'
-          : '<tr data-empty="1"><td colspan="' + headers.length + '" class="muted">Belum ada data.</td></tr>';
-        return '<div class="panel"><input id="search" type="search" aria-label="Cari pada daftar" placeholder="Cari pada daftar…"><table><thead><tr>' +
+            '<tr data-no-match="1" hidden><td colspan="' + headers.length + '" class="muted">Tidak ada data yang cocok dengan pencarian. <button type="button" id="clearTableSearch" style="margin-left:8px;">Hapus pencarian</button></td></tr>'
+          : '<tr data-empty="1"><td colspan="' + headers.length + '" class="muted">Belum ada data pada tampilan ini.</td></tr>';
+        return '<div class="panel"><div class="table-search-bar"><input id="search" type="search" aria-label="Cari pada daftar" placeholder="Cari pada daftar…"></div><table><thead><tr>' +
           headers.map(h => '<th>' + escape(h) + '</th>').join('') +
           '</tr></thead><tbody>' + bodyRows + '</tbody></table></div>';
+      }
+
+      function renderSkeleton(tab) {
+        if (tab === 'Ringkasan') {
+          return '<div class="cards overview" aria-hidden="true">' +
+            '<div class="skeleton sk-kpi"></div><div class="skeleton sk-kpi"></div><div class="skeleton sk-kpi"></div><div class="skeleton sk-kpi"></div>' +
+            '</div><div class="panel" aria-hidden="true"><div class="skeleton sk-table-row"></div><div class="skeleton sk-table-row"></div><div class="skeleton sk-table-row"></div></div>';
+        }
+        return '<div class="panel" aria-hidden="true"><div class="skeleton sk-table-row" style="max-width:300px;height:36px;"></div>' +
+          '<div class="skeleton sk-table-row"></div><div class="skeleton sk-table-row"></div><div class="skeleton sk-table-row"></div><div class="skeleton sk-table-row"></div></div>';
+      }
+
+      function updateOffline() {
+        const el = $('offlineBanner');
+        if (el) el.classList.toggle('show', navigator.onLine === false);
       }
 
       @include('dashboard_features')
@@ -132,6 +157,7 @@
         $('message').textContent = '';
         $('reload').disabled = true;
         $('content').setAttribute('aria-busy', 'true');
+        $('content').innerHTML = renderSkeleton(tab);
         try {
           let html = '', pendingOperations = {};
           if (tab === 'Ringkasan') {
@@ -168,7 +194,7 @@
           bindOperations();
           const search = $('search');
           if (search) {
-            search.oninput = () => {
+            const applyFilter = () => {
               const q = search.value.trim().toLowerCase();
               const dataRows = document.querySelectorAll('tbody tr[data-row="1"]');
               let shown = 0;
@@ -180,11 +206,22 @@
               const noMatch = document.querySelector('tbody tr[data-no-match="1"]');
               if (noMatch) noMatch.hidden = !(dataRows.length > 0 && shown === 0);
             };
+            search.oninput = applyFilter;
+            const clearBtn = $('clearTableSearch');
+            if (clearBtn) {
+              clearBtn.onclick = () => {
+                search.value = '';
+                applyFilter();
+                search.focus();
+              };
+            }
           }
         } catch (e) {
           if (seq === requestId) {
             $('message').textContent = e.message;
-            $('content').replaceChildren();
+            $('content').innerHTML = '<section class="panel state-panel"><h2>Data belum dapat dimuat</h2><p>' + escape(e.message || 'Periksa koneksi internet Anda lalu coba lagi.') + '</p><button type="button" class="primary" id="retryTabBtn">Coba Muat Ulang</button></section>';
+            const retryBtn = $('retryTabBtn');
+            if (retryBtn) retryBtn.onclick = load;
           }
         } finally {
           if (seq === requestId) {
@@ -195,6 +232,9 @@
       }
 
       $('reload').onclick = load;
+      updateOffline();
+      window.addEventListener('offline', updateOffline);
+      window.addEventListener('online', () => { updateOffline(); if (active) load(); });
       $('logout').onclick = async () => {
         try { await api('/logout', { method: 'POST' }); } catch (_) {}
         clearAndRedirect();

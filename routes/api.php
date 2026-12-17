@@ -879,7 +879,7 @@ Route::get('/categories', function () {
         'success' => true,
         'data' => DB::table('categories')->where('is_active', 1)->orderBy('sort_order')->get(['id', 'name', 'sort_order']),
     ]);
-});
+})->middleware('throttle:120,1');
 
 Route::get('/menu-items', function (Request $request) use ($resolveOrderChannel, $calculateMenuRewardCoinCost) {
     $channel = $resolveOrderChannel($request);
@@ -954,7 +954,7 @@ Route::get('/menu-items', function (Request $request) use ($resolveOrderChannel,
             ['value' => 'premium', 'label' => 'Cup Premium', 'extra' => 2500],
         ]],
     ]);
-});
+})->middleware('throttle:120,1');
 
 // Tujuan transfer aktif dapat dibaca pelanggan; perubahan tetap hanya oleh Admin Utama.
 Route::get('/transfer-destinations', function () {
@@ -964,7 +964,7 @@ Route::get('/transfer-destinations', function () {
         ->orderBy('id')
         ->get(['id', 'provider', 'account_name', 'account_number', 'is_active']);
     return response()->json(['success' => true, 'data' => $rows]);
-});
+})->middleware('throttle:120,1');
 
 // Pesanan website tanpa akun: makan di tempat cukup nomor meja, takeaway cukup nama pelanggan.
 Route::post('/web/orders', function (Request $request) use ($placeOrder) {
@@ -981,7 +981,7 @@ Route::get('/web/orders/{orderNumber}', function (Request $request, string $orde
     }
 
     return response()->json(['success' => true, 'data' => $order]);
-});
+})->middleware('throttle:60,1');
 
 Route::post('/web/orders/{orderNumber}/transfer-confirm', function (Request $request, string $orderNumber) {
     $data = $request->validate([
